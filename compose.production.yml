@@ -1,0 +1,52 @@
+# Production expects externally provisioned PostgreSQL and a trusted TLS
+# terminator (proxy/load balancer). The database is NOT bundled here.
+# Always invoke with: docker compose -f compose.production.yml --env-file .env.production ...
+name: framewise-production
+
+services:
+  migrate:
+    profiles: ["ops"]
+    build:
+      context: .
+      dockerfile: Dockerfile.deploy
+      target: migrator
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set managed PostgreSQL DATABASE_URL}
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.deploy
+      target: runner
+      args:
+        FRAMEWISE_IMAGE_HOSTS: ${FRAMEWISE_IMAGE_HOSTS:-}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set managed PostgreSQL DATABASE_URL}
+      SESSION_SECRET: ${SESSION_SECRET:?Set strong SESSION_SECRET}
+      FRAMEWISE_PUBLIC_SITE_URL: ${FRAMEWISE_PUBLIC_SITE_URL:?Set HTTPS URL}
+      FRAMEWISE_TRUST_PROXY: ${FRAMEWISE_TRUST_PROXY:-false}
+      FRAMEWISE_INDEXING_ENABLED: ${FRAMEWISE_INDEXING_ENABLED:-false}
+      TMDB_READ_TOKEN: ${TMDB_READ_TOKEN:-}
+    ports:
+      - "127.0.0.1:${PRODUCTION_HOST_PORT:-3204}:3003"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/api/health/ready',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 8s
+      start_period: 45s
+      retries: 4
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  backup:
+    profiles: ["ops"]
+    image: postgres:${POSTGRES_BACKUP_MAJOR:-16}-alpine
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set managed PostgreSQL DATABASE_URL}
+    volumes:
+      - ./backups/production:/backups
+      - ./scripts/ops/backup-db.sh:/ops/backup-db.sh:ro
+    security_opt: ["no-new-privileges:true"]

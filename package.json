@@ -1,0 +1,58 @@
+{
+  "name": "framewise",
+  "version": "0.5.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3003",
+    "build": "prisma generate && next build",
+    "start": "next start -p 3003",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "security:preflight": "tsx scripts/security-preflight.ts",
+    "security:cleanup": "tsx scripts/security-cleanup.ts",
+    "ops:test": "node --test scripts/ops/check-deployment-env.test.mjs scripts/ops/smoke.test.mjs scripts/ops/verify-migrations.test.mjs scripts/ops/compose.test.mjs scripts/ops/check-https-config.test.mjs scripts/ops/check-https-staging.test.mjs scripts/ops/recovery-drill.test.mjs scripts/ops/performance-snapshot.test.mjs scripts/ops/verify-staging-backup.test.mjs",
+    "ops:smoke": "node scripts/ops/smoke.mjs",
+    "ops:performance": "node scripts/ops/performance-snapshot.mjs",
+    "ops:verify:staging-backup": "node scripts/ops/verify-staging-backup.mjs",
+    "ops:preflight:https": "node scripts/ops/check-https-config.mjs .env.staging",
+    "ops:verify:https": "node scripts/ops/check-https-staging.mjs"
+  },
+  "dependencies": {
+    "next": "15.5.28",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.2",
+    "jose": "^6.1.0",
+    "zod": "^4.1.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "typescript": "^5.9.0",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/bcryptjs": "^2.4.6",
+    "tsx": "^4.20.0",
+    "vitest": "5.1.0",
+    "eslint": "^9.35.0",
+    "eslint-config-next": "15.5.28",
+    "@eslint/eslintrc": "^3.3.1",
+    "@playwright/test": "1.64.1",
+    "@axe-core/playwright": "4.14.0"
+  },
+  "overrides": {
+    "postcss": "8.5.32",
+    "deepmerge-ts": "8.0.2",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.1"
+    }
+  }
+}

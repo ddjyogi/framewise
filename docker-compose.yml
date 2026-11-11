@@ -1,0 +1,20 @@
+name: framewise-m1
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: framewise
+      POSTGRES_PASSWORD: framewise_dev
+      POSTGRES_DB: framewise
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - framewise_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U framewise -d framewise"]
+      interval: 5s
+      retries: 10
+volumes:
+  framewise_pg:

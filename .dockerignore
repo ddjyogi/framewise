@@ -1,0 +1,17 @@
+# Keep secrets, local databases, caches, artifacts and VCS out of build context.
+.git
+.github
+node_modules
+.next
+.next-e2e
+.env
+.env.*
+!.env.example
+backups
+coverage
+playwright-report
+test-results
+*.dump
+*.dump.sha256
+*.tsbuildinfo
+.DS_Store

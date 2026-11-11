@@ -1,0 +1,21 @@
+node_modules
+.next
+.env
+.env.local
+coverage
+*.tsbuildinfo
+playwright-report
+test-results
+.env.test.local
+
+.next-e2e
+
+# M3.4 local deployment secrets, database backups and runtime artifacts
+.env.staging
+.env.production
+.env.staging.local
+.env.production.local
+backups/
+*.dump
+*.dump.sha256
+.next/standalone/

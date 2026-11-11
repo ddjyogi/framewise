@@ -1,0 +1,16 @@
+# Public DNS must point to this host; TCP 80/443 need to reach Caddy.
+# Caddy obtains and renews trusted TLS certificates automatically.
+{$FRAMEWISE_STAGING_DOMAIN} {
+    encode zstd gzip
+
+    # Caddy controls this header. Do NOT forward arbitrary browser-supplied
+    # X-Real-IP to FRAMEWISE; rate limiting trusts it only behind this proxy.
+    reverse_proxy app:3003 {
+        header_up X-Real-IP {remote_host}
+    }
+
+    log {
+        output stdout
+        format json
+    }
+}

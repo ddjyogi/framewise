@@ -1,0 +1,424 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MEMBER
+  MODERATOR
+  ADMIN
+  CONTRIBUTOR
+  EDITOR
+}
+
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN
+}
+
+// M4.1: Reports are private and triaged only by moderators.
+enum ReviewReportReason {
+  SPAM
+  HARASSMENT
+  SPOILERS_NOT_MARKED
+  OTHER
+}
+
+enum ReviewReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+// M4: A saved film can be on the to-watch list or marked as watched.
+enum ReadingState {
+  WANT_TO_READ
+  READING
+  READ
+}
+
+enum WatchlistState {
+  WANT_TO_WATCH
+  WATCHED
+}
+
+enum EditorialMediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum EditorialType {
+  REVIEW
+  FEATURE
+}
+
+enum EditorialStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  handle            String             @unique
+  passwordHash      String
+  role              Role               @default(MEMBER)
+  displayName       String?
+  bio               String?            @db.Text
+  avatarUrl         String?
+  createdAt         DateTime           @default(now())
+  ratings           Rating[]
+  reviews           Review[]
+  bookRatings       BookRating[]
+  bookReviews       BookReview[]
+  bookshelf         BookshelfEntry[]
+  bookModerationActions BookModerationAction[]
+  watchlist         WatchlistEntry[]
+  moderationActions ModerationAction[]
+  authoredArticles   EditorialArticle[]  @relation("EditorialAuthor")
+  editedArticles     EditorialArticle[]  @relation("EditorialEditor")
+  editorialEvents    EditorialEvent[]
+  sessions           UserSession[]
+  helpfulVotes       ReviewHelpfulVote[]
+  submittedReports   ReviewReport[]     @relation("ReportSubmittedBy")
+  reviewedReports    ReviewReport[]     @relation("ReportReviewedBy")
+}
+
+model Movie {
+  id          String           @id @default(cuid())
+  slug        String           @unique
+  title       String
+  synopsis    String           @db.Text
+  releaseYear Int
+  director    String
+  genres      String[]
+  posterUrl   String?
+  backdropUrl String?
+  tmdbId      Int?             @unique
+  runtimeMinutes Int?
+  tagline     String?
+  originalLanguage String?
+  tmdbLastSyncedAt DateTime?
+  castSearchText String?         @db.Text
+  castMembers     Json?
+  originCountries String[]       @default([])
+  releaseDate     DateTime?      @db.Date
+  editorPick      Boolean       @default(false)
+  createdAt   DateTime         @default(now())
+  ratings     Rating[]
+  reviews     Review[]
+  watchlist   WatchlistEntry[]
+  editorialArticles EditorialArticle[]
+
+  @@index([title])
+  @@index([editorPick])
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  userId    String
+  movieId   String
+  score     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+  @@index([movieId])
+}
+
+model Review {
+  id               String             @id @default(cuid())
+  userId           String
+  movieId          String
+  body             String             @db.Text
+  containsSpoilers Boolean            @default(false)
+  status           ReviewStatus       @default(VISIBLE)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie            Movie              @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  actions          ModerationAction[]
+  helpfulVotes     ReviewHelpfulVote[]
+  reports          ReviewReport[]
+
+  @@unique([userId, movieId])
+  @@index([movieId, status])
+}
+
+// M4.1: One member can have at most one helpful vote per review.
+// Votes are retained for auditability when a moderator hides a review, but
+// hidden reviews and their helpful counts are never shown publicly.
+model ReviewHelpfulVote {
+  reviewId  String
+  userId    String
+  createdAt DateTime @default(now())
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+  @@index([userId])
+}
+
+model ReviewReport {
+  id           String             @id @default(cuid())
+  reviewId     String
+  reporterId   String
+  reason       ReviewReportReason
+  details      String?            @db.VarChar(500)
+  status       ReviewReportStatus @default(OPEN)
+  createdAt    DateTime           @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?
+  moderatorNote String?           @db.VarChar(500)
+  review       Review             @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter     User               @relation("ReportSubmittedBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewedBy   User?              @relation("ReportReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([reviewId, reporterId])
+  @@index([status, createdAt])
+  @@index([reporterId])
+}
+
+model WatchlistEntry {
+  userId    String
+  movieId   String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @default(now()) @updatedAt
+  state     WatchlistState @default(WANT_TO_WATCH)
+  watchedAt DateTime?
+  // Personal notes never appear on public movie or member pages.
+  note      String?        @db.VarChar(280)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     Movie          @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@id([userId, movieId])
+  @@index([userId, state, createdAt])
+}
+
+model ModerationAction {
+  id          String   @id @default(cuid())
+  reviewId    String
+  moderatorId String
+  action      String
+  reason      String
+  createdAt   DateTime @default(now())
+  review      Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  moderator   User     @relation(fields: [moderatorId], references: [id])
+}
+
+// M3: editorial publishing is distinct from user-generated community reviews.
+model EditorialArticle {
+  id               String           @id @default(cuid())
+  slug             String           @unique
+  type             EditorialType    @default(REVIEW)
+  status           EditorialStatus  @default(DRAFT)
+  title            String
+  excerpt          String           @db.Text
+  body             String           @db.Text
+  containsSpoilers Boolean          @default(false)
+  seoTitle         String?
+  seoDescription   String?          @db.Text
+  coverUrl         String?
+  coverAlt         String?
+  coverCredit      String?
+  score            Int?
+  movieId          String?
+  movie            Movie?           @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  authorId         String
+  author           User             @relation("EditorialAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  editorId         String?
+  editor           User?            @relation("EditorialEditor", fields: [editorId], references: [id], onDelete: SetNull)
+  version          Int              @default(1)
+  // A published article is public only when publishAt <= now.
+  publishAt        DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  revisions        EditorialRevision[]
+  events           EditorialEvent[]
+  media            EditorialMedia[]
+
+  @@index([status, publishAt])
+  @@index([movieId, status, publishAt])
+  @@index([authorId, status])
+}
+
+// Immutable content snapshots taken at creation and on every successful edit.
+model EditorialRevision {
+  id               String          @id @default(cuid())
+  articleId        String
+  article          EditorialArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  version          Int
+  title            String
+  excerpt          String          @db.Text
+  body             String          @db.Text
+  score            Int?
+  movieId          String?
+  type             EditorialType
+  containsSpoilers Boolean
+  seoTitle         String?
+  seoDescription   String?          @db.Text
+  coverUrl         String?
+  coverAlt         String?
+  coverCredit      String?
+  createdAt        DateTime        @default(now())
+
+  @@unique([articleId, version])
+}
+
+model EditorialEvent {
+  id           String          @id @default(cuid())
+  articleId    String
+  article      EditorialArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  actorId      String
+  actor        User            @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action       String
+  fromStatus   EditorialStatus?
+  toStatus     EditorialStatus
+  note         String?         @db.Text
+  createdAt    DateTime        @default(now())
+
+  @@index([articleId, createdAt])
+}
+
+// Immutable remote media references created while an article is editable.
+// The article body embeds them using [media:<id>]; references survive revisions.
+model EditorialMedia {
+  id        String             @id @default(cuid())
+  articleId String
+  article   EditorialArticle   @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  kind      EditorialMediaKind
+  url       String             @db.Text
+  altText   String
+  caption   String?            @db.Text
+  credit    String?
+  createdAt DateTime           @default(now())
+
+  @@index([articleId, createdAt])
+}
+
+// M3.3: A server-side session record permits revocation of an individual JWT.
+// Existing unsigned/revocation-free cookies must be reissued after migration.
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+// Fixed-window throttle shared by all application instances.
+// Key is an HMAC of scope + identifier: never store raw emails or IPs.
+model SecurityRateBucket {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}
+
+// M5.0: A Book is the intellectual work; ISBNs identify its editions.
+// Ratings/reviews belong to the work so multiple editions share a conversation.
+model Book {
+  id                String                 @id @default(cuid())
+  slug              String                 @unique
+  workKey           String                 @unique
+  title             String
+  authorNames       String[]
+  authorSearchText  String                 @db.Text
+  summary           String                 @db.Text
+  genres            String[]               @default([])
+  firstPublishedYear Int?
+  createdAt         DateTime               @default(now())
+  editions          BookEdition[]
+  ratings           BookRating[]
+  reviews           BookReview[]
+  bookshelf         BookshelfEntry[]
+
+  @@index([title])
+  @@index([createdAt])
+}
+
+model BookEdition {
+  id                String    @id @default(cuid())
+  bookId            String
+  isbn13            String?   @unique
+  publisher         String?
+  publicationYear   Int?
+  languageCode      String?
+  createdAt         DateTime @default(now())
+  book              Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
+}
+
+model BookRating {
+  id        String   @id @default(cuid())
+  userId    String
+  bookId    String
+  score     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([bookId])
+}
+
+model BookReview {
+  id               String             @id @default(cuid())
+  userId           String
+  bookId           String
+  body             String             @db.Text
+  containsSpoilers Boolean            @default(false)
+  status           ReviewStatus       @default(VISIBLE)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book             Book               @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  actions          BookModerationAction[]
+
+  @@unique([userId, bookId])
+  @@index([bookId, status])
+}
+
+model BookshelfEntry {
+  userId    String
+  bookId    String
+  state     ReadingState @default(WANT_TO_READ)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
+  @@index([userId, state, createdAt])
+}
+
+model BookModerationAction {
+  id          String   @id @default(cuid())
+  reviewId    String
+  moderatorId String
+  action      String
+  reason      String
+  createdAt   DateTime @default(now())
+  review      BookReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  moderator   User       @relation(fields: [moderatorId], references: [id])
+
+  @@index([reviewId, createdAt])
+}

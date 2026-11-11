@@ -1,0 +1,26 @@
+# M3.5 OPTIONAL overlay. Never start without valid public DNS, firewall review,
+# explicit acknowledgement, and a trusted staging hostname.
+# docker compose -f compose.staging.yml -f compose.staging.https.yml --env-file .env.staging ...
+services:
+  proxy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      FRAMEWISE_STAGING_DOMAIN: ${FRAMEWISE_STAGING_DOMAIN:?Set real staging DNS name}
+    ports:
+      - "${STAGING_HTTPS_BIND_IP:-127.0.0.1}:80:80"
+      - "${STAGING_HTTPS_BIND_IP:-127.0.0.1}:443:443"
+    volumes:
+      - ./deploy/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - staging_caddy_data:/data
+      - staging_caddy_config:/config
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [stage_private]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+
+volumes:
+  staging_caddy_data:
+  staging_caddy_config:
