@@ -88,6 +88,9 @@ test("M5.0: admin adds an ISBN edition, moderates a review, and editing cannot m
     await authorPage.goto(`/books/${book.slug}`);
     await authorPage.getByLabel("Score from 1 to 10").selectOption("9");
     await authorPage.getByRole("button", { name: "Save book rating" }).click();
+    // Wait for the rating action to finish before submitting the review: overlapping
+    // Server Actions race and the second redirect can be dropped.
+    await expect(authorPage.getByRole("status")).toContainText("book rating has been saved");
     await authorPage.getByLabel(/Book review/).fill(reviewText);
     await authorPage.getByRole("button", { name: "Publish book review" }).click();
     await expect(authorPage).toHaveURL(/\?notice=review-saved/, { timeout: 30_000 });
