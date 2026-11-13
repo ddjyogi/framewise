@@ -41,6 +41,12 @@ enum ReadingState {
   READ
 }
 
+// M5.4: Readers may opt out of interest-based suggestions.
+enum BookRecommendationMode {
+  PERSONALIZED
+  RECENT
+}
+
 enum WatchlistState {
   WANT_TO_WATCH
   WATCHED
@@ -81,6 +87,12 @@ model User {
   bookReviews       BookReview[]
   bookshelf         BookshelfEntry[]
   bookModerationActions BookModerationAction[]
+  bookHelpfulVotes BookReviewHelpfulVote[]
+  bookSubmittedReports BookReviewReport[] @relation("BookReportSubmittedBy")
+  bookReviewedReports BookReviewReport[] @relation("BookReportReviewedBy")
+  annualReadingGoals AnnualReadingGoal[]
+  bookReadingCompletions BookReadingCompletion[]
+  bookRecommendationSetting BookRecommendationSetting?
   watchlist         WatchlistEntry[]
   moderationActions ModerationAction[]
   authoredArticles   EditorialArticle[]  @relation("EditorialAuthor")
@@ -343,11 +355,13 @@ model Book {
   summary           String                 @db.Text
   genres            String[]               @default([])
   firstPublishedYear Int?
+  coverId           Int?                   // Open Library cover ID; only set when sourced
   createdAt         DateTime               @default(now())
   editions          BookEdition[]
   ratings           BookRating[]
   reviews           BookReview[]
   bookshelf         BookshelfEntry[]
+  readingCompletions BookReadingCompletion[]
 
   @@index([title])
   @@index([createdAt])
@@ -360,6 +374,9 @@ model BookEdition {
   publisher         String?
   publicationYear   Int?
   languageCode      String?
+  publicationDate   String?
+  pageCount         Int?
+  metadataSource    String?   // OPEN_LIBRARY or null for manually entered editions
   createdAt         DateTime @default(now())
   book              Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
@@ -392,9 +409,12 @@ model BookReview {
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   book             Book               @relation(fields: [bookId], references: [id], onDelete: Cascade)
   actions          BookModerationAction[]
+  helpfulVotes     BookReviewHelpfulVote[]
+  reports          BookReviewReport[]
 
   @@unique([userId, bookId])
   @@index([bookId, status])
+  @@index([status, updatedAt])
 }
 
 model BookshelfEntry {
@@ -421,4 +441,71 @@ model BookModerationAction {
   moderator   User       @relation(fields: [moderatorId], references: [id])
 
   @@index([reviewId, createdAt])
+}
+
+// M5.2: Book feedback is independent of film reviews and private reading lists.
+model BookReviewHelpfulVote {
+  reviewId  String
+  userId    String
+  createdAt DateTime @default(now())
+  review    BookReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+  @@index([userId])
+}
+
+model BookReviewReport {
+  id           String             @id @default(cuid())
+  reviewId     String
+  reporterId   String
+  reason       ReviewReportReason
+  details      String?            @db.VarChar(500)
+  status       ReviewReportStatus @default(OPEN)
+  createdAt    DateTime           @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?
+  moderatorNote String?           @db.VarChar(500)
+  review       BookReview         @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter     User               @relation("BookReportSubmittedBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewedBy   User?              @relation("BookReportReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([reviewId, reporterId])
+  @@index([status, createdAt])
+  @@index([reporterId])
+}
+
+// M5.4: A goal is specific to a UTC calendar year; no automatic retroactive counts.
+model AnnualReadingGoal {
+  userId    String
+  year      Int
+  target    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, year])
+}
+
+// Records a book's first observed transition to READ in each UTC year.
+// Unlike the current shelf state, this stays recorded when the shelf changes.
+model BookReadingCompletion {
+  userId      String
+  bookId      String
+  year        Int
+  completedAt DateTime @default(now())
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book        Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId, year])
+  @@index([userId, year, completedAt])
+}
+
+// Entirely private, one row per reader; defaults preserve M5.3 behavior.
+model BookRecommendationSetting {
+  userId         String @id
+  mode           BookRecommendationMode @default(PERSONALIZED)
+  excludedGenres String[] @default([])
+  updatedAt      DateTime @updatedAt
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

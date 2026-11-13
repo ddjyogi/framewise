@@ -8,7 +8,7 @@ try {
   if (origin.pathname !== "/" || origin.search || origin.hash || origin.username || origin.password) throw new Error("Use only a bare origin");
   if (!["127.0.0.1", "localhost"].includes(origin.hostname)) throw new Error("Only loopback targets are permitted by this local diagnostic");
 } catch (err) { console.error(`Invalid loopback target: ${err.message}`); process.exit(2); }
-const paths = ["/", "/movies", "/discover", "/genres", "/reviews", "/authors", "/compare"];
+const paths = ["/", "/movies", "/books", "/books/community", "/discover", "/discover/stories", "/genres", "/reviews", "/authors", "/compare"];
 let failed = false;
 for (const path of paths) {
   const started = performance.now();

@@ -9,6 +9,9 @@ export async function probeDeployment(base, { production = false, fetcher = fetc
     { path: "/api/health/ready", expected: "ready" },
     { path: "/" },
     { path: "/movies" },
+    { path: "/books" },
+    { path: "/books/community" },
+    { path: "/discover/stories" },
     { path: "/reviews" },
   ];
   const failures = [];

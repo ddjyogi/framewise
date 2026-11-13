@@ -6,6 +6,9 @@ import { currentUser } from "@/lib/auth";
 import { communityScore } from "@/lib/movie-score";
 import { indexingOrigin } from "@/lib/launch-seo";
 import { rateBook, saveBookReview, setBookshelf } from "@/app/books/actions";
+import { BookCover } from "@/app/books/book-cover";
+import { BookReviewFeedbackControls } from "@/components/book-review-feedback-controls";
+import { bookReviewIsPublic } from "@/lib/book-community";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +21,10 @@ const notices: Record<string, string> = {
   "shelf-updated": "Your reading shelf has been updated.",
   "invalid-rating": "Choose a score from 1 to 10.",
   "invalid-review": "Reviews must contain 20 to 5,000 characters.",
+  "helpful-added": "Thank you for marking that book review helpful.",
+  "helpful-removed": "Your helpful vote was removed.",
+  "report-sent": "Your book review report was sent privately to moderators.",
+  "invalid-report": "Choose a valid report reason and add details when required.",
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -41,11 +48,16 @@ export default async function BookDetail({ params, searchParams }: {
   const book = await db.book.findUnique({ where: { slug }, include: {
     editions: { orderBy: { createdAt: "asc" }, take: 20 },
     ratings: { select: { userId: true, score: true } },
-    reviews: { include: { user: { select: { handle: true } } }, orderBy: { createdAt: "desc" } },
+    reviews: { include: {
+      user: { select: { handle: true } },
+      _count: { select: { helpfulVotes: true } },
+      helpfulVotes: { where: { userId: user?.id ?? "" }, select: { userId: true } },
+      reports: { where: { reporterId: user?.id ?? "" }, select: { id: true } },
+    }, orderBy: { createdAt: "desc" } },
   } });
   if (!book) notFound();
   const score = communityScore(book.ratings, book.reviews);
-  const visibleReviews = book.reviews.filter((review) => review.status === "VISIBLE");
+  const visibleReviews = book.reviews.filter((review) => bookReviewIsPublic(review.status));
   const ownRating = book.ratings.find((rating) => rating.userId === user?.id);
   const ownReview = book.reviews.find((review) => review.userId === user?.id);
   const saved = user ? await db.bookshelfEntry.findUnique({ where: { userId_bookId: { userId: user.id, bookId: book.id } } }) : null;
@@ -55,10 +67,12 @@ export default async function BookDetail({ params, searchParams }: {
     {notice && notices[notice] && <p className="notice" role="status">{notices[notice]}</p>}
     <div className="eyebrow" style={{ marginTop: 26 }}>{book.genres.join(" · ") || "Books"}</div>
     <h1>{book.title}</h1>
+    <BookCover coverId={book.coverId} title={book.title} />
     <p className="muted">By {book.authorNames.join(", ")}{book.firstPublishedYear ? ` · First published ${book.firstPublishedYear}` : ""}</p>
     <p>{book.summary}</p>
+    {book.coverId && <p className="muted">Cover image supplied by <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a>; image rights may vary by edition.</p>}
     <div className="ratingBox"><strong className="score">{score.mean === null ? "Not yet rated" : `${score.mean.toFixed(1)}/10`}</strong><p className="muted">FRAMEWISE book community · {score.count} eligible ratings</p></div>
-    {book.editions.length > 0 && <details className="panel" style={{ marginTop: 20 }}><summary>Edition details</summary><ul>{book.editions.map((edition) => <li key={edition.id}>{edition.isbn13 ? `ISBN-13 ${edition.isbn13}` : "Edition"}{edition.publisher ? ` · ${edition.publisher}` : ""}{edition.publicationYear ? ` · ${edition.publicationYear}` : ""}</li>)}</ul></details>}
+    {book.editions.length > 0 && <details className="panel" style={{ marginTop: 20 }}><summary>Edition details</summary><ul>{book.editions.map((edition) => <li key={edition.id}>{edition.isbn13 ? `ISBN-13 ${edition.isbn13}` : "Edition"}{edition.publisher ? ` · ${edition.publisher}` : ""}{edition.publicationYear ? ` · ${edition.publicationYear}` : ""}{edition.publicationDate ? ` · ${edition.publicationDate}` : ""}{edition.languageCode ? ` · ${edition.languageCode}` : ""}{edition.pageCount ? ` · ${edition.pageCount} pages` : ""}{edition.metadataSource === "OPEN_LIBRARY" && edition.isbn13 && <> · <a href={`https://openlibrary.org/isbn/${edition.isbn13}`} target="_blank" rel="noopener noreferrer">Metadata: Open Library</a></>}</li>)}</ul></details>}
     {user ? <>
       <section className="panel">
         <h2>Your reading shelf</h2>
@@ -90,13 +104,17 @@ export default async function BookDetail({ params, searchParams }: {
         </form>
       </section>
     </> : <p><Link href="/login">Sign in</Link> to rate books, publish reviews, and manage your reading shelf.</p>}
+    <p><Link href="/books/community">Explore recent community book reviews →</Link></p>
     <section className="panel">
       <h2>Community book reviews ({visibleReviews.length})</h2>
       {visibleReviews.length === 0 && <p className="muted">No published reviews yet.</p>}
       {visibleReviews.map((review) => <article key={review.id} style={{ borderTop: "1px solid var(--line)", padding: "16px 0" }}>
-        <p className="muted">@{review.user.handle} · {review.createdAt.toLocaleDateString("en-CA")}</p>
+        <p className="muted"><Link href={`/members/${review.user.handle}`}>@{review.user.handle}</Link> · {review.createdAt.toLocaleDateString("en-CA")}</p>
         {review.containsSpoilers ? <details><summary>Contains spoilers — reveal review</summary><p className="memberReviewBody">{review.body}</p></details>
           : <p className="memberReviewBody">{review.body}</p>}
+        <BookReviewFeedbackControls reviewId={review.id} bookTitle={book.title} helpfulCount={review._count.helpfulVotes}
+          isHelpful={review.helpfulVotes.length > 0} alreadyReported={review.reports.length > 0}
+          viewerId={user?.id ?? null} authorId={review.userId} origin="BOOK" />
       </article>)}
     </section>
   </div>;

@@ -31,3 +31,9 @@ test("smoke requires security headers in production", async () => {
   const missing = async (url) => url.pathname === "/" ? new Response("ok", { status: 200 }) : fetcher(url);
   assert.match((await probeDeployment("https://framewise.example.org", { production: true, fetcher: missing })).join(" "), /CSP header missing/);
 });
+test("M5.5 production smoke also probes public cross-media discovery", async () => {
+  const visited = [];
+  const tracked = async (url) => { visited.push(url.pathname); return fetcher(url); };
+  assert.deepEqual(await probeDeployment("https://framewise.example.org", { production: true, fetcher: tracked }), []);
+  assert.ok(visited.includes("/discover/stories"));
+});

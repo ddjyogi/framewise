@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     db.editorialArticle.findMany({ where: visible, select: { slug: true, updatedAt: true }, orderBy: { publishAt: "desc" }, take: 10000 }),
     db.user.findMany({ where: { authoredArticles: { some: visible } }, select: { handle: true }, orderBy: { handle: "asc" }, take: 5000 }),
   ]);
-  const pages: MetadataRoute.Sitemap = ["/", "/movies", "/books", "/discover", "/discover/world", "/genres", "/reviews", "/authors", "/about"].map((path) => ({
+  const pages: MetadataRoute.Sitemap = ["/", "/movies", "/books", "/books/community", "/discover", "/discover/world", "/genres", "/reviews", "/authors", "/about"].map((path) => ({
     url: `${origin}${path}`, changeFrequency: "weekly" as const, priority: path === "/" ? 1 : 0.6,
   }));
   for (const movie of movies) {

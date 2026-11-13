@@ -35,7 +35,7 @@ test("M5.0: member rates and reviews a book, manages private shelf, and keeps da
     await page.getByRole("button", { name: "Save book rating" }).click();
     await expect(page.getByRole("status")).toContainText("book rating has been saved");
     await expect(page.getByText("8.0/10")).toBeVisible();
-    await page.getByLabel(/Book review/).fill(reviewText);
+    await page.getByRole("textbox", { name: /Book review/ }).fill(reviewText);
     await page.getByLabel("Contains spoilers").check();
     await page.getByRole("button", { name: "Publish book review" }).click();
     await expect(page.getByRole("status")).toContainText("book review has been saved");
@@ -48,7 +48,7 @@ test("M5.0: member rates and reviews a book, manages private shelf, and keeps da
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/", { timeout: 15_000 });
     await page.goto("/bookshelf");
-    await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.locator("#main-content").getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
     await page.goto("/login");
     await page.getByRole("textbox", { name: "Email" }).fill(reader.email);
     await page.getByLabel("Password").fill(reader.password);
@@ -56,7 +56,7 @@ test("M5.0: member rates and reviews a book, manages private shelf, and keeps da
     await expect(page).toHaveURL(/\/movies(?:\?|$)/);
     await page.goto(`/books/${book.slug}`);
     await expect(page.getByLabel("Score from 1 to 10")).toHaveValue("8");
-    await expect(page.getByLabel(/Book review/)).toHaveValue(reviewText);
+    await expect(page.getByRole("textbox", { name: /Book review/ })).toHaveValue(reviewText);
     await expect(page.getByText("Current status: Reading")).toBeVisible();
   } finally {
     await prisma.$disconnect();
@@ -88,10 +88,11 @@ test("M5.0: admin adds an ISBN edition, moderates a review, and editing cannot m
     await authorPage.goto(`/books/${book.slug}`);
     await authorPage.getByLabel("Score from 1 to 10").selectOption("9");
     await authorPage.getByRole("button", { name: "Save book rating" }).click();
-    // Wait for the rating action to finish before submitting the review: overlapping
-    // Server Actions race and the second redirect can be dropped.
+    // Wait for the rating action and its redirect to finish before submitting a review.
+    // Two pending Server Action redirects can otherwise race and hide review confirmation.
+    await expect(authorPage).toHaveURL(/\?notice=rating-saved/, { timeout: 30_000 });
     await expect(authorPage.getByRole("status")).toContainText("book rating has been saved");
-    await authorPage.getByLabel(/Book review/).fill(reviewText);
+    await authorPage.getByRole("textbox", { name: /Book review/ }).fill(reviewText);
     await authorPage.getByRole("button", { name: "Publish book review" }).click();
     await expect(authorPage).toHaveURL(/\?notice=review-saved/, { timeout: 30_000 });
     await adminPage.goto("/admin/books");
@@ -102,7 +103,7 @@ test("M5.0: admin adds an ISBN edition, moderates a review, and editing cannot m
     await authorPage.goto(`/books/${book.slug}`);
     await expect(authorPage.getByRole("status")).toContainText("hidden by moderation");
     await expect(authorPage.getByText("Not yet rated")).toBeVisible();
-    await authorPage.getByLabel(/Book review/).fill(changedText);
+    await authorPage.getByRole("textbox", { name: /Book review/ }).fill(changedText);
     await authorPage.getByRole("button", { name: "Update book review" }).click();
     await expect.poll(async () => {
       const review = await prisma.bookReview.findFirstOrThrow({ where: { bookId: book.id, user: { email: authorAccount.email } } });

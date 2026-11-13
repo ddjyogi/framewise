@@ -4,6 +4,7 @@ import type { ReadingState } from "@prisma/client";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { setBookshelf } from "@/app/books/actions";
+import { BookCover } from "@/app/books/book-cover";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -17,12 +18,13 @@ export default async function Bookshelf({ searchParams }: { searchParams: Promis
   const state = states.find((s) => s === query.state) ?? "ALL";
   const entries = await db.bookshelfEntry.findMany({
     where: { userId: user.id, ...(state !== "ALL" ? { state } : {}) },
-    include: { book: { select: { slug: true, title: true, authorNames: true } } },
+    include: { book: { select: { slug: true, title: true, authorNames: true, coverId: true } } },
     orderBy: { updatedAt: "desc" }, take: 200,
   });
   return <div className="container memberPage">
     <div className="eyebrow">Your reading collection</div><h1>My bookshelf</h1>
     <p className="muted">Books you want to read, are reading, or have finished. Only you can see your shelf.</p>
+    <p><Link href="/me/reading">My reading insights →</Link> · <Link href="/books/for-you">Find books for me →</Link> · <Link href="/me/reading/preferences">Recommendation settings →</Link></p>
     {query.notice === "updated" && <p className="notice" role="status">Your reading shelf has been updated.</p>}
     <nav className="memberTabs" aria-label="Bookshelf categories">
       <Link href="/bookshelf" aria-current={state === "ALL" ? "page" : undefined}>All</Link>
@@ -32,6 +34,7 @@ export default async function Bookshelf({ searchParams }: { searchParams: Promis
     <div className="memberWatchlistGrid">
       {entries.map((entry) => <article className="card memberWatchlistCard" key={entry.bookId}>
         <div className="cardBody">
+          <BookCover coverId={entry.book.coverId} title={entry.book.title} small />
           <h2><Link href={`/books/${entry.book.slug}`}>{entry.book.title}</Link></h2>
           <p className="muted">By {entry.book.authorNames.join(", ")}</p>
           <span className="memberStateLabel">{names[entry.state]}</span>

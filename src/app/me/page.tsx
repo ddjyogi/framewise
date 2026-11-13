@@ -18,7 +18,7 @@ export default async function MyActivity() {
   return <div className="container memberPage">
     <div className="eyebrow">Your FRAMEWISE</div><h1>Film activity</h1>
     <p className="muted">Signed in as @{user.handle}. Welcome{profile.displayName ? `, ${profile.displayName}` : ""}. Your personal ratings, review history and saved films stay attached to your account.</p>
-    <div className="memberQuickLinks"><Link href="/me/profile">Edit public profile</Link><Link href={`/members/${user.handle}`}>View public profile</Link><Link href="/watchlist">Organize watchlist</Link></div>
+    <div className="memberQuickLinks"><Link href="/me/profile">Edit public profile</Link><Link href={`/members/${user.handle}`}>View public profile</Link><Link href="/watchlist">Organize watchlist</Link><Link href="/me/reading">My reading insights</Link><Link href="/books/for-you">Books for me</Link><Link href="/me/reading/preferences">Book recommendation settings</Link><Link href="/discover/for-you">Across books and films for me</Link></div>
     <div className="metrics">
       <div className="panel"><strong>{ratingCount}</strong><span><Link href="/me/ratings">Ratings</Link></span></div>
       <div className="panel"><strong>{reviewCount}</strong><span><Link href="/me/reviews">Reviews (including moderated)</Link></span></div>

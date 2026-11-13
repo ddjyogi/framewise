@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { communityScore } from "@/lib/movie-score";
+import { BookCover } from "@/app/books/book-cover";
+import { normalizeIsbn } from "@/lib/book-input";
 
 const PAGE_SIZE = 24;
 export const dynamic = "force-dynamic";
@@ -9,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function Books({ searchParams }: { searchParams: Promise<{ q?: string; genre?: string; sort?: string; page?: string }> }) {
   const query = await searchParams;
   const q = typeof query.q === "string" ? query.q.trim().slice(0, 80) : "";
+  const isbn = normalizeIsbn(q);
   const genre = typeof query.genre === "string" ? query.genre.trim().slice(0, 40) : "";
   const sort = query.sort === "year" || query.sort === "recent" ? query.sort : "title";
   const parsedPage = Number(query.page);
@@ -18,6 +21,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<{ 
       { title: { contains: q, mode: "insensitive" } },
       { authorSearchText: { contains: q, mode: "insensitive" } },
       { summary: { contains: q, mode: "insensitive" } },
+      ...(isbn ? [{ editions: { some: { isbn13: isbn } } }] : []),
     ] } : {}),
     ...(genre ? { genres: { has: genre } } : {}),
   };
@@ -35,8 +39,9 @@ export default async function Books({ searchParams }: { searchParams: Promise<{ 
     <div className="eyebrow">FRAMEWISE books</div>
     <h1>Discover your next read.</h1>
     <p className="muted">Explore books, rate what you have read, write thoughtful reviews, and organize your reading shelf. Books are reviewed as works, not duplicated for each ISBN edition.</p>
+    <p><Link href="/books/community">Explore latest reader reviews →</Link> · <Link href="/books/for-you">Books for you →</Link> · <Link href="/discover/stories">Search books and films →</Link></p>
     <form method="get" className="filters filtersAdvanced">
-      <label>Book, author, or story<input className="search" type="search" name="q" defaultValue={q} placeholder="Search titles or authors" /></label>
+      <label>Book, author, or ISBN<input className="search" type="search" name="q" defaultValue={q} placeholder="Search titles or authors" /></label>
       <label>Genre<input name="genre" defaultValue={genre} placeholder="e.g. Fiction" maxLength={40} /></label>
       <label>Sort by<select name="sort" defaultValue={sort}><option value="title">Title A–Z</option><option value="year">First published (newest)</option><option value="recent">Recently added</option></select></label>
       <button type="submit">Search books</button><Link href="/books" className="muted">Clear filters</Link>
@@ -47,6 +52,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<{ 
         const score = communityScore(book.ratings, book.reviews);
         return <article className="card" key={book.id}>
           <div className="cardBody">
+            <BookCover coverId={book.coverId} title={book.title} small />
             <div className="eyebrow">{book.genres.join(" · ") || "Book"}</div>
             <h2><Link href={`/books/${book.slug}`}>{book.title}</Link></h2>
             <p className="muted">By {book.authorNames.join(", ")}{book.firstPublishedYear ? ` · ${book.firstPublishedYear}` : ""}</p>

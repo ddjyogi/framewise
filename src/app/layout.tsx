@@ -30,6 +30,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <nav aria-label="Main navigation">
             <Link href="/movies">Movies</Link>
             <Link href="/books">Books</Link>
+            <Link href="/books/community">Book reviews</Link>
             <Link href="/discover">Discover</Link>
             <Link href="/genres">Genres</Link>
             <Link href="/reviews">Editorial</Link>
