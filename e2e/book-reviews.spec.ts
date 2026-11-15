@@ -45,6 +45,8 @@ test("M5.0: member rates and reviews a book, manages private shelf, and keeps da
     await page.goto("/bookshelf");
     await expect(page.getByRole("link", { name: book.title })).toBeVisible();
     await expect(page.getByText("Reading", { exact: true }).last()).toBeVisible();
+    // M6.0: Sign out lives in the header account menu.
+    await page.locator("[data-account-menu] > summary").click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL("/", { timeout: 15_000 });
     await page.goto("/bookshelf");

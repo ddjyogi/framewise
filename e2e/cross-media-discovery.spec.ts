@@ -44,7 +44,8 @@ test("M5.5: public search finds catalogue books and movies without exposing priv
     await expect(page.getByRole("heading", { name: "Stories across books and films" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Film search results" }).getByRole("heading", { name: film.title })).toBeVisible();
     await expect(page.getByRole("region", { name: "Book search results" }).getByRole("link", { name: written.title, exact: true })).toBeVisible();
-    await expect(page.locator('input[name="q"]')).toHaveValue(`M55Story${token}`);
+    // M6.0: the site header also has a search box named q, so target this page's own field.
+    await expect(page.getByRole("searchbox", { name: "Story, creator, or subject" })).toHaveValue(`M55Story${token}`);
     await page.getByRole("combobox", { name: "Media type" }).selectOption("books");
     await page.getByRole("button", { name: "Find stories" }).click();
     await expect(page.getByRole("region", { name: "Film search results" })).toHaveCount(0);

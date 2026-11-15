@@ -89,7 +89,7 @@ export default async function BookAdmin({ searchParams }: { searchParams: Promis
         </form>
       </section>
     </>}
-    <section aria-label="Open book review reports">
+    <section id="book-reports" aria-label="Open book review reports">
       <h2>Open book review reports ({reports.length}{reports.length === 50 ? "+" : ""})</h2>
       <p className="muted">Reports are private and do not automatically hide reviews. Resolve or dismiss a report; review visibility is controlled separately below.</p>
       {reports.length === 0 && <p className="empty">No open book review reports.</p>}

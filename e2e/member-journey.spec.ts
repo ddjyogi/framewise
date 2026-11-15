@@ -82,6 +82,8 @@ test("member reviews, rates, watchlists and returns with saved data", async ({ p
   await page.goto("/watchlist");
   await expect(page.getByRole("heading", { name: movieTitle })).toBeVisible();
 
+  // M6.0: Sign out lives in the header account menu.
+  await page.locator("[data-account-menu] > summary").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   // A Server Action may still be redirecting when click() resolves.
   // Confirm that logout completed before requesting another protected page.

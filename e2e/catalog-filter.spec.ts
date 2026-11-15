@@ -12,7 +12,8 @@ test("local catalogue filters preserve movie identity and navigation", async ({ 
     await page.goto(`/movies?q=${encodeURIComponent(title)}&genre=Drama&year=2025`);
     await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(1);
     await page.getByRole("link", { name: new RegExp(title) }).click();
-    await expect(page).toHaveURL(new RegExp(`/movies/${slug}`));
+    // The dev server may compile the film page on first visit (4.8s seen on Windows), so allow for it.
+    await expect(page).toHaveURL(new RegExp(`/movies/${slug}`), { timeout: 15_000 });
     await page.goto(`/movies?q=${encodeURIComponent(title)}&genre=Comedy`);
     await expect(page.getByText("No movies found")).toBeVisible();
   } finally {

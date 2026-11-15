@@ -32,6 +32,8 @@ test("security: stolen session cookie cannot be reused after sign-out", async ({
     expect(old).toBeTruthy();
     const session = await db.userSession.findFirstOrThrow({ where: { user: { email } } });
     expect(session.revokedAt).toBeNull();
+    // M6.0: Sign out lives in the header account menu.
+    await page.locator("[data-account-menu] > summary").click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/127\.0\.0\.1:3103\/$/);
     const revoked = await db.userSession.findUniqueOrThrow({ where: { id: session.id } });
