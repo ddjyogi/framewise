@@ -1,29 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { PRIMARY_NAV, hasAdminHome, hasWorkspace, isActivePath, tabNav, waitingCount, workspaceSections } from "./site-nav";
+import { PRIMARY_NAV, hasAdminHome, hasWorkspace, isActivePath, primaryNav, tabNav, waitingCount, workspaceSections } from "./site-nav";
 
 const labels = (role: string) => workspaceSections(role).flatMap((section) => section.items.map((item) => item.label));
-const films = PRIMARY_NAV[0];
-const books = PRIMARY_NAV[1];
+const explore = PRIMARY_NAV[0];
+const reviews = PRIMARY_NAV[1];
 
 describe("site navigation active state", () => {
   it("marks a section active on its own pages and children", () => {
-    expect(isActivePath("/movies", films)).toBe(true);
-    expect(isActivePath("/movies/arrival-2016", films)).toBe(true);
-    expect(isActivePath("/compare", films)).toBe(true);
+    expect(isActivePath("/movies", explore)).toBe(true);
+    expect(isActivePath("/movies/arrival-2016", explore)).toBe(true);
+    expect(isActivePath("/compare", explore)).toBe(true);
+    expect(isActivePath("/books/community", explore)).toBe(true);
   });
   it("does not confuse /bookshelf with /books", () => {
-    expect(isActivePath("/books/community", books)).toBe(true);
-    expect(isActivePath("/bookshelf", books)).toBe(false);
+    expect(isActivePath("/bookshelf", explore)).toBe(false);
+    expect(isActivePath("/authors", reviews)).toBe(true);
   });
   it("matches Home exactly", () => {
     const home = tabNav(false)[0];
     expect(isActivePath("/", home)).toBe(true);
     expect(isActivePath("/movies", home)).toBe(false);
   });
-  it("gives guests Critics and members Library as the fifth tab", () => {
-    expect(tabNav(false).map((t) => t.label)).toEqual(["Home", "Films", "Books", "Discover", "Critics"]);
-    expect(tabNav(true).map((t) => t.label)).toEqual(["Home", "Films", "Books", "Discover", "Library"]);
-    expect(isActivePath("/watchlist", tabNav(true)[4])).toBe(true);
+  it("keeps account creation visible for guests and Library visible for members", () => {
+    expect(tabNav(false).map((t) => t.label)).toEqual(["Home", "Explore", "Reviews", "Join"]);
+    expect(tabNav(true).map((t) => t.label)).toEqual(["Home", "Explore", "Reviews", "Library"]);
+    expect(primaryNav(false).map((t) => t.label)).toEqual(["Explore", "Reviews"]);
+    expect(primaryNav(true).map((t) => t.label)).toEqual(["Explore", "Reviews", "Library"]);
+    expect(isActivePath("/watchlist", tabNav(true)[3])).toBe(true);
   });
 });
 

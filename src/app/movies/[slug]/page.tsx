@@ -141,12 +141,12 @@ export default async function MovieDetail({
           className="movieBackdrop"
         />
       )}
-      <div className="detail" style={{ marginTop: 25 }}>
+      <div className="detail movieDetailHeader">
         <MoviePoster title={movie.title} url={movie.posterUrl} detail />
         <div>
           <div className="eyebrow">{movie.genres.join(" · ")}</div>
-          <h1 style={{ fontSize: "clamp(30px, 4vw, 48px)", marginBottom: 4 }}>{movie.title}</h1>
-          <p className="muted">
+          <h1 className="movieDetailTitle">{movie.title}</h1>
+          <p className="muted movieDetailMeta">
             {movie.releaseYear} · Directed by {movie.director}
             {movie.runtimeMinutes ? ` · ${movie.runtimeMinutes} min` : ""}
             {movie.originalLanguage ? ` · ${movie.originalLanguage.toUpperCase()}` : ""}
@@ -332,7 +332,7 @@ export default async function MovieDetail({
             </div>
             <Link href={`/movies?genre=${encodeURIComponent(movie.genres[0])}`}>Explore genre →</Link>
           </div>
-          <div className="grid">
+          <div className="grid mediaRail relatedRail">
             {related.map(({ movie: relatedMovie, reason }) => (
               <div className="relatedCompare" key={relatedMovie.id}>
                 <MovieCard movie={relatedMovie} subtitle={`Shared: ${reason}`} />

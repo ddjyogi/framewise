@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b0d0f">
+  <meta name="description" content="FRAMEWISE After Dark — movie and book criticism from the editor, alongside reader reviews.">
+  <title>After Dark · FRAMEWISE prototype</title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="cinema.css">
+  <link rel="stylesheet" href="critique.css">
+  <link rel="preload" as="image" href="assets/arrival-backdrop.jpg">
+  <script defer src="films.js"></script>
+  <script defer src="reviews.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body data-concept="cinema">
+  <a class="skip" href="#main">Skip to reviews</a>
+  <div class="concept-bar"><a href="index.html">← Compare concepts</a><span>01 / AFTER DARK · REVIEW PROTOTYPE</span><a href="club.html">Try Review Club ↗</a></div>
+  <header class="site-header">
+    <a class="brand" href="cinema.html" aria-label="FRAMEWISE home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>FRAMEWISE<span class="brand-dot">.</span></a>
+    <nav aria-label="Main navigation"><a href="#latest" data-view="latest" aria-current="page">Latest</a><a href="#movies" data-view="movies">Movies</a><a href="#books" data-view="books">Books</a><a href="#readers" data-view="readers">Reader reviews</a></nav>
+    <div class="header-tools"><button class="search-trigger" data-search aria-label="Search reviews"><span data-icon="search"></span><span class="search-word">Search reviews</span><kbd aria-hidden="true">/</kbd></button><button class="btn header-write" data-write aria-label="Write a review"><span data-icon="pen"></span><span class="write-label">Write a review</span></button></div>
+  </header>
+  <main id="main" tabindex="-1"><div class="loading">Setting the scene…</div></main>
+  <footer class="site-footer"><a class="brand" href="cinema.html">FRAMEWISE<span class="brand-dot">.</span></a><p>Movie and book criticism. Reader perspectives.</p><a href="index.html">Compare the two concepts ↗</a><small>Design prototype · Critiques, scores, and reader identities are illustrative samples. Your submissions stay in this browser. Movie imagery: TMDB; this product is not endorsed or certified by TMDB. Book covers: original prototype illustrations.</small></footer>
+  <dialog id="film-dialog" aria-labelledby="dialog-title"></dialog>
+  <dialog id="search-dialog" aria-labelledby="search-title"></dialog>
+  <div class="toast" role="status" aria-live="polite"></div>
+  <nav class="mobile-nav" aria-label="Mobile navigation"><a href="#latest" data-view="latest" aria-current="page"><span data-icon="latest"></span>Latest</a><a href="#movies" data-view="movies"><span data-icon="film"></span>Movies</a><a href="#books" data-view="books"><span data-icon="book"></span>Books</a><a href="#readers" data-view="readers"><span data-icon="reviews"></span>Readers</a></nav>
+  <noscript><p class="no-script">This interactive prototype needs JavaScript. <a href="/movies">Browse the current film catalogue.</a></p></noscript>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { login } from "@/app/actions";
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -32,6 +33,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </label>
         <button>Sign in</button>
       </form>
+      <p className="authAlternative">New to FRAMEWISE? <Link href="/signup">Create an account</Link></p>
     </div>
   );
 }

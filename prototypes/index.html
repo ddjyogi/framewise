@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Movie &amp; book criticism · FRAMEWISE design prototypes</title>
+  <link rel="stylesheet" href="comparison.css">
+</head>
+<body data-size="desktop">
+  <header class="comparison-header"><a class="brand" href="index.html">FRAMEWISE<span>.</span></a><p>Critic reviews + reader reviews / Movies + Books</p></header>
+  <main>
+    <section class="intro"><div><p class="eyebrow">TWO VISUAL DIRECTIONS / ONE CLEAR PURPOSE</p><h1>Your criticism.<br><span>Their perspectives.</span></h1><p>A home for your movie and book reviews, with a distinct space for readers to contribute their own. The styles you liked, rebuilt around reading and writing reviews.</p></div><div class="view-toggle" role="group" aria-label="Screenshot preview size"><button data-size="desktop" aria-pressed="true">Desktop</button><button data-size="mobile" aria-pressed="false">Phone</button></div></section>
+    <div class="concepts">
+      <article class="concept"><div class="concept-info"><div><p class="eyebrow">01 / CINEMATIC CRITICISM</p><h2>After Dark</h2><p class="description">Charcoal and lime. A striking featured critique leads into your latest movie and book reviews.</p></div><a class="open" href="cinema.html">Try After Dark ↗</a></div><a class="preview" href="cinema.html" aria-label="Open the After Dark review prototype"><img src="assets/cinema-desktop-preview.jpg" data-preview="cinema" alt="After Dark: a featured Arrival critique, a critic's verdict, and movie and book reviews" width="1440" height="1180"></a><div class="details"><span>Your critique leads</span><span>Movies and books</span><span>Separate reader opinions</span></div></article>
+      <article class="concept"><div class="concept-info"><div><p class="eyebrow">02 / CULTURE &amp; CONVERSATION</p><h2>Review Club</h2><p class="description">Cool white, violet, and coral. A bold review publication with an inviting space for reader responses.</p></div><a class="open" href="club.html">Try Review Club ↗</a></div><a class="preview" href="club.html" aria-label="Open the Review Club review prototype"><img src="assets/club-desktop-preview.jpg" data-preview="club" alt="Review Club: a featured Parasite critique, movie and book reviews, and reader responses" width="1440" height="1180"></a><div class="details"><span>Your editorial voice</span><span>Readable long reviews</span><span>Write a reader review</span></div></article>
+    </div>
+    <div class="review-journeys"><p><strong>Try the movie journey:</strong> open the featured critique → read the verdict → compare reader opinions → write your own review.</p><p><strong>Try the book journey:</strong> open Books → read Dune or The Great Gatsby → contribute a reader review.</p><small>All editorial text and scores are samples, rather than the owner's actual published views. Prototype submissions stay in this browser. To open offline, double-click index.html.</small></div>
+  </main>
+  <footer>FRAMEWISE / Movie and book criticism, alongside user reviews. Movie artwork: TMDB. Book artwork: original prototype illustrations.</footer>
+  <script>
+    document.querySelectorAll('.view-toggle button').forEach(function(button) {
+      button.addEventListener('click',function() {
+        var size = button.dataset.size;
+        document.body.dataset.size = size;
+        document.querySelectorAll('.view-toggle button').forEach(function(item) { item.setAttribute('aria-pressed', String(item === button)); });
+        document.querySelectorAll('[data-preview]').forEach(function(img) {
+          img.src = 'assets/' + img.dataset.preview + '-' + size + '-preview.jpg';
+          img.width = size === 'mobile' ? 390 : 1440;
+          img.height = size === 'mobile' ? 844 : 1180;
+        });
+      });
+    });
+  </script>
+</body>
+</html>

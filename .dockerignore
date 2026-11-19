@@ -15,3 +15,6 @@ test-results
 *.dump.sha256
 *.tsbuildinfo
 .DS_Store
+
+# Demo prototypes are never part of the deployed app
+prototypes

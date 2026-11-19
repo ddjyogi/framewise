@@ -1,0 +1,111 @@
+:root { --bg: #f2f3f7; --surface: #fff; --surface-2: #e6e6ef; --ink: #1a1628; --muted: #656175; --line: #d8d5e2; --accent: #6544d5; --accent-ink: #fff; --radius: 9px; color-scheme: light; }
+body { font-family: 'Segoe UI',Arial,sans-serif; }
+.concept-bar { background: #281a48; color: #ded5f5; }
+.site-header { border-bottom: 0; min-height: 86px; gap: 46px; }
+.brand { font-size: 28px; font-weight: 900; letter-spacing: -.065em; }
+.brand-mark { display: none; }
+.brand-dot { font-size: 32px; margin-left: 7px; line-height: .8; }
+.site-header nav a { font-size: 13px; }
+.site-header nav a[aria-current]::after { bottom: 20px; height: 3px; border-radius: 3px; }
+.search-trigger { border: 1px solid var(--line); border-radius: 30px; padding: 9px 14px; }
+.search-trigger .icon { width: 16px; }
+.search-trigger kbd { margin-left: 15px; }
+.avatar { background: #dacdf8; color: #4d2caa; border: 0; width: 37px; height: 37px; }
+.club-welcome { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; min-height: 386px; align-items: center; padding-top: 24px; padding-bottom: 38px; }
+.welcome-copy { position: relative; z-index: 1; }
+.club-ticket { display: inline-flex; gap: 9px; align-items: center; font-size: 9px; font-weight: 800; letter-spacing: .12em; margin-bottom: 18px; color: #675479; }
+.club-ticket::before { content: ''; width: 6px; height: 6px; background: #fd845d; border-radius: 50%; }
+.welcome-copy h1 { font-weight: 900; font-size: clamp(40px,4.5vw,67px); letter-spacing: -.065em; line-height: .99; margin-left: -3px; }
+.welcome-copy h1 span { color: var(--accent); }
+.welcome-copy > p { max-width: 330px; margin: 19px 0 24px; color: var(--muted); font-size: 13px; line-height: 1.75; }
+.club-cta { padding: 12px 20px; border-radius: 7px; font-size: 12px; box-shadow: 0 4px 0 #432890; }
+.poster-stack { height: 330px; position: relative; max-width: 600px; width: 100%; margin-left: auto; isolation: isolate; }
+.poster-stack::before { content: ''; position: absolute; border-radius: 50%; width: 330px; height: 280px; background: #e5ddf5; left: 18%; top: 30px; z-index: -1; }
+.stack-poster { width: 32%; max-width: 184px; height: auto; aspect-ratio: 2/3; border-radius: 6px; object-fit: cover; border: 5px solid white; box-shadow: 0 15px 25px #20113530; position: absolute; top: 25px; transition: transform .25s; }
+.stack-poster:nth-child(1) { left: 2%; top: 49px; transform: rotate(-14deg); z-index: 1; }
+.stack-poster:nth-child(2) { left: 25%; top: 6px; transform: rotate(-5deg); z-index: 2; }
+.stack-poster:nth-child(3) { left: 49%; top: 25px; transform: rotate(10deg); z-index: 3; }
+.poster-stack:hover .stack-poster:nth-child(1) { transform: rotate(-18deg) translateX(-5px); }
+.poster-stack:hover .stack-poster:nth-child(3) { transform: rotate(14deg) translateX(5px); }
+.club-sticker { position: absolute; z-index: 4; bottom: 2px; right: 8%; display: grid; place-items: center; text-align: center; width: 106px; height: 106px; border-radius: 50%; background: #ff8b67; color: #331e27; font-size: 13px; font-weight: 900; line-height: 1.2; letter-spacing: -.02em; transform: rotate(12deg); box-shadow: 0 0 0 5px var(--bg); }
+.club-sticker .icon { width: 23px; height: 23px; margin-top: 5px; }
+.club-sticker small { font-size: 8px; display: block; letter-spacing: .1em; font-weight: 700; }
+.club-browse { margin-top: 15px; }
+.club-browse .section-heading { margin-bottom: 22px; }
+.club-browse .section-heading h2 { font-size: 26px; font-weight: 800; }
+.club-browse .section-heading p { font-size: 12px; }
+.club-browse .poster-grid { gap: 22px; }
+.poster-art { border: 1px solid #25184415; box-shadow: 0 3px 8px #24193712; border-radius: 7px; }
+.poster-button:hover .poster-art { outline: 3px solid #6544d5; outline-offset: 3px; }
+.film-title { font-size: 14px; font-weight: 800; }
+.film-meta { color: #716b80; }
+.save-icon { background: #fffdf8ee; color: #231b35; border-color: #ffffff; width: 31px; height: 31px; }
+.club-bill { display: grid; grid-template-columns: 1.22fr 1fr; min-height: 342px; background: #251b3a; border-radius: 12px; color: #f8f5fe; overflow: hidden; margin-block: 48px 50px; }
+.bill-image { position: relative; background: #28372c; isolation: isolate; display: flex; align-items: end; padding: 30px; }
+.bill-image > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.bill-image::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg,#10131ad9,transparent 65%); }
+.bill-image p { font-size: 9px; letter-spacing: .2em; font-weight: 700; color: #ded9e9; margin-bottom: 7px; }
+.bill-image h2 { font-size: 40px; letter-spacing: -.04em; text-transform: uppercase; font-weight: 800; }
+.bill-label { position: absolute; top: 25px; left: 25px; background: #fff3bf; color: #4f3a16; padding: 7px 12px; border-radius: 3px; font-size: 9px; letter-spacing: .1em; font-weight: 800; transform: rotate(-3deg); }
+.bill-copy { display: flex; flex-direction: column; align-items: start; justify-content: center; padding: 35px 42px; }
+.bill-copy > .eyebrow { color: #bca6f2; font-size: 9px; margin-bottom: 18px; }
+.bill-copy h3 { font-size: clamp(31px,3.2vw,46px); font-weight: 800; line-height: 1.05; letter-spacing: -.04em; }
+.bill-copy h3 span { color: #ff9d7d; }
+.bill-copy > p { color: #cfc5df; font-size: 12px; line-height: 1.7; margin: 17px 0 23px; max-width: 295px; }
+.bill-copy .btn { background: #f4edff; color: #33204c; }
+.club-reviews .section-heading h2 { font-size: 27px; font-weight: 800; }
+.review-card { border-color: transparent; box-shadow: 0 3px 0 #e1dce9; border-radius: 10px; }
+.review-card:nth-child(2) .review-avatar { background: #ffddce; color: #67341f; }
+.review-card:nth-child(3) .review-avatar { background: #d4e9df; color: #285441; }
+.review-avatar { background: #e3d9fb; color: #56349a; }
+.review-stars { color: #6544d5; }
+.review-card blockquote { font-size: 14px; }
+.review-person button[aria-pressed=true] { color: #6544d5; }
+.review-note { color: var(--muted); font-size: 10px; margin-bottom: 15px; }
+.site-footer { background: #e9e7f0; margin-top: 40px; border: 0; }
+.site-footer .brand { font-size: 23px; }
+.site-footer .brand-dot { font-size: 23px; }
+.dialog-backdrop { mask-image: linear-gradient(black 10%,transparent 100%); }
+.your-rating .rating-star[aria-pressed=true] { color: #6544d5; }
+.mobile-nav { background: #fff; }
+.filter[aria-pressed=true] { background: #6544d5; border-color: #6544d5; color: #fff; }
+.view-heading h1 { font-weight: 900; }
+@media(max-width:1100px) {
+  .club-welcome { min-height: 355px; }
+  .poster-stack { height: 290px; }
+  .club-sticker { bottom: 0; width: 90px; height: 90px; right: 2%; font-size: 11px; }
+  .club-browse .poster-grid { gap: 16px; }
+}
+@media(max-width:760px) {
+  .site-header { min-height: 72px; }
+  .site-header .brand { font-size: 26px; }
+  .brand-dot { font-size: 28px; }
+  .search-trigger { padding: 0; border: 0; }
+  .search-trigger .icon { width: 20px; }
+  .club-welcome { grid-template-columns: 1fr; gap: 0; min-height: 0; padding-top: 20px; padding-bottom: 8px; }
+  .welcome-copy h1 { font-size: clamp(36px,11vw,48px); }
+  .club-ticket { font-size: 8px; letter-spacing: .1em; margin-bottom: 17px; }
+  .welcome-copy > p { font-size: 12px; max-width: 290px; margin: 16px 0 20px; }
+  .welcome-copy .btn { min-height: 43px; font-size: 11px; }
+  .poster-stack { height: 240px; margin: 28px auto 0; max-width: 360px; }
+  .stack-poster { width: 32%; border-width: 3px; }
+  .stack-poster:nth-child(1) { top: 39px; left: 5%; }
+  .stack-poster:nth-child(2) { top: 5px; left: 30%; }
+  .stack-poster:nth-child(3) { top: 26px; left: 54%; }
+  .poster-stack::before { width: 245px; height: 200px; top: 20px; left: 15%; }
+  .club-sticker { bottom: 20px; width: 85px; height: 85px; right: 0; font-size: 11px; }
+  .club-sticker .icon { width: 18px; height: 18px; }
+  .club-sticker small { font-size: 7px; }
+  .club-browse { margin-top: 8px; }
+  .club-browse .section-heading h2 { font-size: 23px; max-width: 230px; }
+  .club-browse .section-heading p { font-size: 11px; }
+  .club-browse .poster-grid { gap: 14px; }
+  .club-bill { grid-template-columns: 1fr; margin-block: 30px 40px; }
+  .bill-image { min-height: 230px; padding: 24px; }
+  .bill-image h2 { font-size: 36px; }
+  .bill-copy { padding: 28px; }
+  .bill-copy h3 { font-size: 37px; }
+  .bill-copy > .eyebrow { margin-bottom: 14px; }
+  .bill-copy > p { margin-top: 14px; }
+  .club-reviews .section-heading h2 { font-size: 24px; max-width: 225px; }
+}

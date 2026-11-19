@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { signup } from "@/app/actions";
 export default async function Signup({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -50,6 +51,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<{
         </label>
         <button>Create account</button>
       </form>
+      <p className="authAlternative">Already have an account? <Link href="/login">Sign in</Link></p>
     </div>
   );
 }

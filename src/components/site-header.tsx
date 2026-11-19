@@ -4,8 +4,8 @@ import { db } from "@/lib/db";
 import {
   ACCOUNT_SECTIONS,
   EMPTY_QUEUES,
-  PRIMARY_NAV,
   hasAdminHome,
+  primaryNav,
   tabNav,
   waitingCount,
   workspaceSections,
@@ -84,12 +84,12 @@ export async function SiteHeader({ user }: { user: HeaderUser }) {
       <HeaderEnhancer />
       <div className="siteHeaderInner">
         <Link className="siteBrand" href="/" aria-label="FRAMEWISE home">FRAMEWISE<span aria-hidden="true">.</span></Link>
-        <NavLinks items={PRIMARY_NAV} label="Main navigation" className="siteNav" />
+        <NavLinks items={primaryNav(Boolean(user))} label="Main navigation" className="siteNav" />
         <div className="siteSpacer" />
         <form role="search" action="/discover/stories" method="get" className="siteSearch">
           <label htmlFor="site-search" className="srOnly">Search FRAMEWISE</label>
           <SiteIcon name="search" size={16} />
-          <input id="site-search" type="search" name="q" maxLength={80} placeholder="Search films, books, people" autoComplete="off" />
+          <input id="site-search" type="search" name="q" maxLength={80} placeholder="Search films and books" autoComplete="off" />
           <kbd aria-hidden="true">/</kbd>
         </form>
         <Link href="/discover/stories" className="siteIconLink siteSearchIcon" aria-label="Search films and books">

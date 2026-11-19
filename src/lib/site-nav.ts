@@ -17,24 +17,43 @@ export type NavItem = {
   icon?: IconName;
 };
 
-export const PRIMARY_NAV: NavItem[] = [
-  { href: "/movies", label: "Films", match: ["/movies", "/compare", "/people"], icon: "film" },
-  { href: "/books", label: "Books", match: ["/books"], icon: "book" },
-  { href: "/discover", label: "Discover", match: ["/discover", "/genres"], icon: "compass" },
-  { href: "/reviews", label: "Critics", match: ["/reviews", "/authors"], icon: "pen" },
-];
+const EXPLORE_NAV: NavItem = {
+  href: "/discover",
+  label: "Explore",
+  match: ["/discover", "/movies", "/books", "/genres", "/compare", "/people"],
+  icon: "compass",
+};
 
-/** Phone bottom tabs. Guests get Critics in place of Library (which needs an account). */
+const REVIEWS_NAV: NavItem = {
+  href: "/reviews",
+  label: "Reviews",
+  match: ["/reviews", "/authors"],
+  icon: "pen",
+};
+
+const LIBRARY_NAV: NavItem = {
+  href: "/library",
+  label: "Library",
+  match: ["/library", "/watchlist", "/bookshelf", "/me"],
+  icon: "library",
+};
+
+/** Consumer navigation is organized around tasks, not media-specific implementation pages. */
+export const PRIMARY_NAV: NavItem[] = [EXPLORE_NAV, REVIEWS_NAV];
+
+export function primaryNav(signedIn: boolean): NavItem[] {
+  return signedIn ? [...PRIMARY_NAV, LIBRARY_NAV] : PRIMARY_NAV;
+}
+
+/** Phone tabs keep account creation discoverable instead of hiding it with the desktop CTA. */
 export function tabNav(signedIn: boolean): NavItem[] {
-  const [films, books, discover, critics] = PRIMARY_NAV;
   return [
     { href: "/", label: "Home", match: ["/"], exact: true, icon: "home" },
-    films,
-    books,
-    discover,
+    EXPLORE_NAV,
+    REVIEWS_NAV,
     signedIn
-      ? { href: "/library", label: "Library", match: ["/library", "/watchlist", "/bookshelf", "/me"], icon: "library" }
-      : critics,
+      ? LIBRARY_NAV
+      : { href: "/signup", label: "Join", match: ["/signup"], exact: true, icon: "user" },
   ];
 }
 

@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./theme.css";
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import type { Metadata } from "next";

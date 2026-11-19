@@ -13,5 +13,5 @@ export function TmdbFilmCard({ movie, localSlug }: { movie: TmdbSearchMovie; loc
     </div>
   </>;
   return localSlug ? <Link href={destination} className="card movieCard">{content}</Link>
-    : <a href={destination} target="_blank" rel="noopener noreferrer" className="card movieCard" aria-label={`${movie.title} — view on TMDB (opens new tab)`}>{content}</a>;
+    : <a href={destination} target="_blank" rel="noopener noreferrer" className="card movieCard">{content}<span className="srOnly"> — view on TMDB (opens in a new tab)</span></a>;
 }
