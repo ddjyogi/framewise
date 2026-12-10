@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { communityScore } from "@/lib/movie-score";
+import { filmInclude, filmSearchWhere, filmWhere, storedScore, toFilm } from "@/lib/film";
 import { GENRES, LANGUAGES, COUNTRIES, parseCatalogueQuery, type CatalogueQuery } from "@/lib/discovery";
 import { MovieCard } from "@/components/movie-card";
 
@@ -13,29 +13,24 @@ export default async function Movies({ searchParams }: { searchParams: Promise<C
   const raw = await searchParams;
   const filters = parseCatalogueQuery(raw);
   const { q, genre, language, country, year, from, to, sort, runtime } = filters;
-  const where: Prisma.MovieWhereInput = {
-    ...(q && { OR: [
-      { title: { contains: q, mode: "insensitive" } },
-      { director: { contains: q, mode: "insensitive" } },
-      { castSearchText: { contains: q, mode: "insensitive" } },
-      { synopsis: { contains: q, mode: "insensitive" } },
-      { tagline: { contains: q, mode: "insensitive" } },
-    ] }),
+  // Title, synopsis, director, tagline and cast are one indexed search text on each film.
+  const where: Prisma.WorkWhereInput = filmWhere({
+    ...(q && filmSearchWhere(q)),
     ...(genre && { genres: { has: genre } }),
-    ...(runtime && { runtimeMinutes: runtime === "short" ? { lte: 90 } : runtime === "feature" ? { gte: 91, lte: 150 } : { gte: 151 } }),
+    ...(runtime && { film: { is: { runtimeMinutes: runtime === "short" ? { lte: 90 } : runtime === "feature" ? { gte: 91, lte: 150 } : { gte: 151 } } } }),
     ...(language && { originalLanguage: language }),
-    ...(country && { originCountries: { has: country } }),
+    ...(country && { countries: { has: country } }),
     ...(year ? { releaseYear: year } : (from || to) ? { releaseYear: { ...(from && { gte: from }), ...(to && { lte: to }) } } : {}),
-  };
-  const count = await db.movie.count({ where });
+  });
+  const count = await db.work.count({ where });
   const lastPage = Math.max(1, Math.ceil(count / PAGE_SIZE));
   const page = Math.min(filters.page, lastPage);
-  const movies = await db.movie.findMany({
+  const movies = (await db.work.findMany({
     where,
     orderBy: sort === "newest" ? [{ releaseYear: "desc" }, { title: "asc" }] : sort === "oldest" ? [{ releaseYear: "asc" }, { title: "asc" }] : sort === "recent" ? [{ createdAt: "desc" }] : [{ title: "asc" }],
     skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
-    include: { ratings: { select: { score: true, userId: true } }, reviews: { select: { userId: true, status: true } } },
-  });
+    include: filmInclude,
+  })).map(toFilm);
   const advancedFilterCount = [genre, language, country, year, from, to, runtime, sort !== "title" ? sort : ""].filter(Boolean).length;
   const hasAnyFilter = Boolean(q || advancedFilterCount);
   function queryLink(nextPage: number) {
@@ -82,7 +77,7 @@ export default async function Movies({ searchParams }: { searchParams: Promise<C
       <div className="compareToolbar"><span>Compare two or three films from this page. Only FRAMEWISE catalogue films are available.</span><button type="submit">Compare selected films</button></div>
       <div className="grid catalogGrid">
         {movies.map((movie) => {
-          const score = communityScore(movie.ratings, movie.reviews);
+          const score = storedScore(movie);
           return <div className="comparePicker" key={movie.id}>
             <MovieCard movie={movie} subtitle={score.mean === null ? "Not yet rated" : `${score.mean.toFixed(1)}/10 · ${score.count} FRAMEWISE ${score.count === 1 ? "rating" : "ratings"}`} />
             <label className="comparePickerControl"><input type="checkbox" name="film" value={movie.slug} aria-label={`Compare ${movie.title} — Add to comparison`} /> Add to comparison</label>

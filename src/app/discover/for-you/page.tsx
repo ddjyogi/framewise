@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { filmInclude, filmWhere, toFilm } from "@/lib/film";
 import { MovieCard } from "@/components/movie-card";
+import { booksEnabled } from "@/lib/features";
 import { BookCover } from "@/app/books/book-cover";
 import { readingGenreInterests } from "@/lib/reading-personalization";
 import { excludeRecommendationGenres } from "@/lib/reading-goal-controls";
@@ -14,6 +16,8 @@ export const metadata: Metadata = { title: "Across books and films for you | FRA
 
 /** This route is strictly account-specific. Every signal query is keyed by the session user. */
 export default async function CrossMediaForYou({ searchParams }: { searchParams: Promise<{ focus?: string; matches?: string }> }) {
+  // Cross-media picks need books; while they are off, film picks live on /discover.
+  if (!booksEnabled()) redirect("/discover");
   const user = await currentUser();
   if (!user) redirect("/login");
   const view = parseCrossMediaView(await searchParams);
@@ -24,12 +28,13 @@ export default async function CrossMediaForYou({ searchParams }: { searchParams:
   const [bookShelf, bookRatings, movieRatings, movieWatchlist, movieCandidates, bookCandidates] = await Promise.all([
     recentMode ? Promise.resolve([]) : db.bookshelfEntry.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 500, select: { state: true, book: { select: { genres: true } } } }),
     recentMode ? Promise.resolve([]) : db.bookRating.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 500, select: { score: true, book: { select: { genres: true } } } }),
-    recentMode ? Promise.resolve([]) : db.rating.findMany({ where: { userId: user.id }, orderBy: { updatedAt: "desc" }, take: 500, select: { score: true, movie: { select: { genres: true } } } }),
-    recentMode ? Promise.resolve([]) : db.watchlistEntry.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 500, select: { movie: { select: { genres: true } } } }),
+    recentMode ? Promise.resolve([]) : db.rating.findMany({ where: { userId: user.id, work: { mediaType: "FILM" } }, orderBy: { updatedAt: "desc" }, take: 500, select: { score: true, work: { select: { genres: true } } } })
+      .then((rows) => rows.map((row) => ({ score: row.score, movie: row.work }))),
+    recentMode ? Promise.resolve([]) : db.libraryEntry.findMany({ where: { userId: user.id, work: { mediaType: "FILM" } }, orderBy: { createdAt: "desc" }, take: 500, select: { work: { select: { genres: true } } } })
+      .then((rows) => rows.map((row) => ({ movie: row.work }))),
     // Exclude every rated or watchlisted movie, not only the 500 signal records above.
-    showMovies ? db.movie.findMany({ where: { ratings: { none: { userId: user.id } }, watchlist: { none: { userId: user.id } } },
-      orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 120,
-      select: { id: true, slug: true, title: true, genres: true, createdAt: true, releaseYear: true, director: true, posterUrl: true } }) : Promise.resolve([]),
+    showMovies ? db.work.findMany({ where: filmWhere({ ratings: { none: { userId: user.id } }, libraryEntries: { none: { userId: user.id } } }),
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 120, include: filmInclude }).then((rows) => rows.map(toFilm)) : Promise.resolve([]),
     // Exclude every rated or shelved book, including old entries outside the signal pool.
     showBooks ? db.book.findMany({ where: { ratings: { none: { userId: user.id } }, bookshelf: { none: { userId: user.id } } },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 120,

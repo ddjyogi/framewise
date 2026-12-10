@@ -26,6 +26,7 @@ export function verifyMigrations(root) {
     "20261107180000_m33_session_security",
     "20261108170000_m40_member_watchlist",
     "20261108190000_m41_review_engagement",
+    "20261119200000_m61_work_foundation",
   ]) if (!entries.includes(required)) errors.push(`Missing migration ${required}`);
   if (initIndex >= 0 && entries[initIndex] >= "20261106194000_m2_movie_metadata") errors.push("M1 migration must sort before M2 migration");
   return errors;

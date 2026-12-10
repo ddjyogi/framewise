@@ -55,9 +55,9 @@ Do not send this secret to anyone or commit `.env` to version control.
 ## Automated E2E tests — isolated database, port 3103
 
 **Never run E2E tests against the normal `framewise` database.** The setup script validates
-the normal DB location, creates `framewise_test` if needed, adds its URL to your gitignored
-`.env`, synchronizes the schema and seeds only that test database. It never resets your live
-local DB, and it never runs a destructive `db push --accept-data-loss`.
+the normal DB location, rebuilds the disposable `framewise_test` database from the migration
+history (`prisma migrate deploy`), adds its URL to your gitignored `.env`, and seeds only that
+test database. It never touches your live local DB and never uses `db push`.
 
 Open another PowerShell terminal (the usual server may stay on port 3003):
 

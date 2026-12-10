@@ -2,7 +2,7 @@ import Link from "next/link";
 import { logout } from "@/app/actions";
 import { db } from "@/lib/db";
 import {
-  ACCOUNT_SECTIONS,
+  accountSections,
   EMPTY_QUEUES,
   hasAdminHome,
   primaryNav,
@@ -14,17 +14,18 @@ import {
 } from "@/lib/site-nav";
 import { HeaderEnhancer, NavLinks } from "./site-nav-client";
 import { SiteIcon } from "./site-icons";
+import { booksEnabled, searchPath } from "@/lib/features";
 
 type HeaderUser = { id: string; handle: string; role: string } | null;
 
 // Counts are fetched only for staff, and only for queues their role can act on.
-async function queuesFor(role: string): Promise<WorkspaceQueues> {
+async function queuesFor(role: string, books: boolean): Promise<WorkspaceQueues> {
   const moderates = role === "MODERATOR" || role === "ADMIN";
   const editsEditorial = role === "EDITOR" || role === "ADMIN";
   if (!moderates && !editsEditorial) return EMPTY_QUEUES;
   const [filmReports, bookReports, articlesInReview] = await Promise.all([
     moderates ? db.reviewReport.count({ where: { status: "OPEN" } }) : 0,
-    moderates ? db.bookReviewReport.count({ where: { status: "OPEN" } }) : 0,
+    moderates && books ? db.bookReviewReport.count({ where: { status: "OPEN" } }) : 0,
     editsEditorial ? db.editorialArticle.count({ where: { status: "IN_REVIEW" } }) : 0,
   ]);
   return { filmReports, bookReports, articlesInReview };
@@ -74,9 +75,12 @@ function AdminHomeLink() {
 }
 
 export async function SiteHeader({ user }: { user: HeaderUser }) {
-  const queues = user ? await queuesFor(user.role) : EMPTY_QUEUES;
-  const workspace = user ? workspaceSections(user.role, queues) : [];
-  const waiting = user ? waitingCount(user.role, queues) : 0;
+  const books = booksEnabled();
+  const search = searchPath(books);
+  const searchLabel = books ? "Search films and books" : "Search films";
+  const queues = user ? await queuesFor(user.role, books) : EMPTY_QUEUES;
+  const workspace = user ? workspaceSections(user.role, queues, books) : [];
+  const waiting = user ? waitingCount(user.role, queues, books) : 0;
   const initial = user ? user.handle.charAt(0).toUpperCase() : "";
 
   return (
@@ -86,13 +90,13 @@ export async function SiteHeader({ user }: { user: HeaderUser }) {
         <Link className="siteBrand" href="/" aria-label="FRAMEWISE home">FRAMEWISE<span aria-hidden="true">.</span></Link>
         <NavLinks items={primaryNav(Boolean(user))} label="Main navigation" className="siteNav" />
         <div className="siteSpacer" />
-        <form role="search" action="/discover/stories" method="get" className="siteSearch">
+        <form role="search" action={search} method="get" className="siteSearch">
           <label htmlFor="site-search" className="srOnly">Search FRAMEWISE</label>
           <SiteIcon name="search" size={16} />
-          <input id="site-search" type="search" name="q" maxLength={80} placeholder="Search films and books" autoComplete="off" />
+          <input id="site-search" type="search" name="q" maxLength={80} placeholder={searchLabel} autoComplete="off" />
           <kbd aria-hidden="true">/</kbd>
         </form>
-        <Link href="/discover/stories" className="siteIconLink siteSearchIcon" aria-label="Search films and books">
+        <Link href={search} className="siteIconLink siteSearchIcon" aria-label={searchLabel}>
           <SiteIcon name="search" size={22} />
         </Link>
 
@@ -145,7 +149,7 @@ export async function SiteHeader({ user }: { user: HeaderUser }) {
                 </div>
               </div>
               <hr className="siteMenuDivider" />
-              <MenuSections sections={ACCOUNT_SECTIONS} idPrefix="acct" />
+              <MenuSections sections={accountSections(books)} idPrefix="acct" />
               {workspace.length > 0 && (
                 <div className="siteMobileOnly">
                   <hr className="siteMenuDivider" />

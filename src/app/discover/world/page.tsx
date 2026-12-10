@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { db } from "@/lib/db";
+import { localSlugsByTmdbId } from "@/lib/film-data";
 import { discoverTmdbMovies, tmdbConfigured } from "@/lib/tmdb";
 import { COUNTRIES, LANGUAGES, TMDB_GENRES, parseWorldQuery } from "@/lib/discovery";
 import { TmdbFilmCard } from "@/components/tmdb-film-card";
@@ -12,8 +12,7 @@ export default async function WorldDiscovery({ searchParams }: { searchParams: P
   let error = "";
   if (ready) try { movies = await discoverTmdbMovies(filters); } catch { error = "TMDB is temporarily unavailable. Please try again later."; }
   const importedIds = movies?.results.map((m) => m.id) ?? [];
-  const localMovies = importedIds.length ? await db.movie.findMany({ where: { tmdbId: { in: importedIds } }, select: { tmdbId: true, slug: true } }) : [];
-  const localById = new Map(localMovies.map((m) => [m.tmdbId, m.slug]));
+  const localById = await localSlugsByTmdbId(importedIds);
   function pageLink(p: number) {
     const query = new URLSearchParams();
     for (const key of ["language", "country", "genre", "year", "sort"] as const) if (filters[key]) query.set(key, String(filters[key]));

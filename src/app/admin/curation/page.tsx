@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { filmInclude, filmWhere, toFilm } from "@/lib/film";
 import { setEditorPick } from "./actions";
 
 const noticeTexts: Record<string, string> = {
@@ -19,12 +20,13 @@ export default async function AdminCuration({
   if (!user || user.role !== "ADMIN") notFound();
   const { q = "", notice } = await searchParams;
   const query = typeof q === "string" ? q.slice(0, 80).trim() : "";
-  const movies = await db.movie.findMany({
-    where: query ? { title: { contains: query, mode: "insensitive" } } : undefined,
+  const movies = (await db.work.findMany({
+    where: filmWhere(query ? { title: { contains: query, mode: "insensitive" } } : {}),
+    include: filmInclude,
     take: 100,
     orderBy: [{ editorPick: "desc" }, { createdAt: "desc" }],
-  });
-  const total = await db.movie.count({ where: { editorPick: true } });
+  })).map(toFilm);
+  const total = await db.work.count({ where: filmWhere({ editorPick: true }) });
   return (
     <div className="container">
       <div className="eyebrow">Administrator · Editorial curation</div>

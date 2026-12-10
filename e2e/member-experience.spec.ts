@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { createFilm } from "./support/films";
 
 function account() {
   const code = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -16,9 +17,9 @@ async function register(page: Page, user: ReturnType<typeof account>) {
 }
 async function testMovie(db: PrismaClient) {
   const code = randomUUID().replaceAll("-", "").slice(0, 12);
-  return db.movie.create({ data: {
+  return createFilm(db, {
     slug: `m4-film-${code}`, title: `M4 Member Film ${code}`, synopsis: "A unique movie added only to the isolated FRAMEWISE E2E database.", releaseYear: 2026, director: "FRAMEWISE Test", genres: ["Drama"],
-  } });
+  });
 }
 
 test("M4 profile: members can edit public fields without exposing their email or private saves", async ({ page }) => {
@@ -69,18 +70,18 @@ test("M4 watchlist: categorization and personal notes persist and remain private
     await expect(page.locator("p.memberPrivateNote", { hasText: note })).toBeVisible();
     await page.goto("/watchlist?status=want");
     await expect(page.getByText("No films in this category.")).toBeVisible();
-    const saved = await db.watchlistEntry.findFirstOrThrow({ where: { movieId: movie.id, user: { email: member.email } } });
-    expect(saved.state).toBe("WATCHED");
+    const saved = await db.libraryEntry.findFirstOrThrow({ where: { workId: movie.id, user: { email: member.email } } });
+    expect(saved.state).toBe("DONE");
     expect(saved.note).toBe(note);
-    expect(saved.watchedAt).toBeTruthy();
+    expect(saved.finishedAt).toBeTruthy();
     await page.goto(`/members/${member.handle}`);
     await expect(page.getByText(note)).toHaveCount(0);
     await page.goto("/watchlist?status=watched");
     await page.getByRole("button", { name: "Move to Want to watch" }).click();
     await expect(page).toHaveURL(/notice=updated/, { timeout: 15_000 });
-    const moved = await db.watchlistEntry.findFirstOrThrow({ where: { movieId: movie.id, user: { email: member.email } } });
-    expect(moved.state).toBe("WANT_TO_WATCH");
-    expect(moved.watchedAt).toBeNull();
+    const moved = await db.libraryEntry.findFirstOrThrow({ where: { workId: movie.id, user: { email: member.email } } });
+    expect(moved.state).toBe("WANT");
+    expect(moved.finishedAt).toBeNull();
     expect(moved.note).toBe(note);
   } finally { await db.$disconnect(); }
 });
@@ -94,8 +95,8 @@ test("M4 history: own moderated reviews stay accessible but never appear on publ
     await register(page, member);
     const user = await db.user.findUniqueOrThrow({ where: { email: member.email } });
     const privateReview = "My test review must remain hidden when the moderator removes it from the community.";
-    await db.rating.create({ data: { userId: user.id, movieId: movie.id, score: 9 } });
-    const review = await db.review.create({ data: { userId: user.id, movieId: movie.id, body: privateReview, containsSpoilers: true, status: "HIDDEN" } });
+    await db.rating.create({ data: { userId: user.id, workId: movie.id, score: 9 } });
+    const review = await db.review.create({ data: { userId: user.id, workId: movie.id, body: privateReview, containsSpoilers: true, status: "HIDDEN" } });
     await page.goto("/me");
     await expect(page.getByRole("link", { name: "View rating history" })).toBeVisible();
     await expect(page.getByText("9/10")).toBeVisible();

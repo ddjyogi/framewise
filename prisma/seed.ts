@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { filmCreateInput, filmUpdateInput } from "../src/lib/film";
 const db=new PrismaClient();
 const movies=[
  {slug:"arrival-2016",title:"Arrival",releaseYear:2016,director:"Denis Villeneuve",genres:["Science Fiction","Drama"],synopsis:"A linguist works to communicate with visitors from another world."},
@@ -8,5 +9,6 @@ const movies=[
  {slug:"the-grand-budapest-hotel-2014",title:"The Grand Budapest Hotel",releaseYear:2014,director:"Wes Anderson",genres:["Comedy","Drama"],synopsis:"A concierge and his lobby boy become entangled in a mysterious inheritance."},
  {slug:"spirited-away-2001",title:"Spirited Away",releaseYear:2001,director:"Hayao Miyazaki",genres:["Animation","Fantasy"],synopsis:"A young girl enters a mysterious world of spirits and must find her way home."}
 ];
-async function main(){for(const m of movies)await db.movie.upsert({where:{slug:m.slug},update:m,create:m});console.log(`Seeded ${movies.length} sample movies`)}
+// Each film is a shared Work plus its FilmDetails (see src/lib/film.ts).
+async function main(){for(const {slug,...m} of movies)await db.work.upsert({where:{slug},update:filmUpdateInput(m),create:filmCreateInput(slug,m)});console.log(`Seeded ${movies.length} sample movies`)}
 main().finally(()=>db.$disconnect());

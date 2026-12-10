@@ -1,8 +1,8 @@
 import Link from "next/link";
-import type { Movie } from "@prisma/client";
+import type { Film } from "@/lib/film";
 import { MoviePoster } from "./movie-poster";
 
-export type MovieCardData = Pick<Movie, "id" | "slug" | "title" | "genres" | "releaseYear" | "posterUrl" | "director">;
+export type MovieCardData = Pick<Film, "id" | "slug" | "title" | "genres" | "releaseYear" | "posterUrl" | "director">;
 export function MovieCard({ movie, subtitle }: { movie: MovieCardData; subtitle?: string }) {
   return <Link href={`/movies/${movie.slug}`} className="card movieCard">
     <MoviePoster title={movie.title} url={movie.posterUrl} />

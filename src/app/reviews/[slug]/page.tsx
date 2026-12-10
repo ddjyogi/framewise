@@ -36,7 +36,7 @@ export default async function EditorialStory({ params }: { params: Promise<{ slu
   const article = await db.editorialArticle.findFirst({
     where: { ...publishedEditorialWhere(), slug },
     include: { author: { select: { handle: true, displayName: true } }, editor: { select: { handle: true } },
-      movie: { select: { slug: true, title: true } }, media: { orderBy: { createdAt: "asc" } } },
+      work: { select: { slug: true, title: true } }, media: { orderBy: { createdAt: "asc" } } },
   });
   if (!article) notFound();
   const cover = article.coverUrl ? safeEditorialImageUrl(article.coverUrl) : null;
@@ -46,7 +46,7 @@ export default async function EditorialStory({ params }: { params: Promise<{ slu
       ...publishedEditorialWhere(), id: { not: article.id },
       OR: [
         { authorId: article.authorId },
-        ...(article.movieId ? [{ movieId: article.movieId }] : []),
+        ...(article.workId ? [{ workId: article.workId }] : []),
       ],
     },
     select: { id: true, slug: true, title: true, type: true, containsSpoilers: true,
@@ -59,7 +59,7 @@ export default async function EditorialStory({ params }: { params: Promise<{ slu
     <div className="eyebrow">FRAMEWISE Editorial · {article.type === "REVIEW" ? "Review" : "Feature"}</div>
     <h1>{article.title}</h1><p className="editorialDek">{publicEditorialExcerpt(article)}</p>
     <p className="muted">By <Link href={`/authors/${article.author.handle}`}>{article.author.displayName || `@${article.author.handle}`}</Link> · {article.publishAt?.toLocaleDateString("en-CA", { timeZone: "UTC" })} · {readingTimeMinutes(article.body)} min read{article.editor ? ` · Edited by @${article.editor.handle}` : ""}</p>
-    {article.movie && <p><Link href={`/movies/${article.movie.slug}`}>Film: {article.movie.title} →</Link></p>}
+    {article.work && <p><Link href={`/movies/${article.work.slug}`}>Film: {article.work.title} →</Link></p>}
     {cover && <figure className="editorialCover"><Image unoptimized src={cover} alt={article.coverAlt || "Editorial cover"} width={1200} height={675} />{article.coverCredit && <figcaption>Credit: {article.coverCredit}</figcaption>}</figure>}
     {article.score !== null && <div className="editorialRating"><strong>{article.score}/10</strong><span>FRAMEWISE editorial review score<br />Not a community rating</span></div>}
     {article.containsSpoilers ? <details className="panel"><summary><strong>This article contains spoilers — reveal the full text</strong></summary><ArticleContent body={article.body} media={article.media} /></details> : <ArticleContent body={article.body} media={article.media} />}

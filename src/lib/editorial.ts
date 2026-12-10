@@ -29,7 +29,8 @@ const articleContent = z.object({
   excerpt: z.string().trim().min(20).max(350),
   body: z.string().trim().min(80).max(30_000),
   type: z.enum(EditorialType),
-  movieId: z.string().trim().max(100).nullable(),
+  // The film (any Work later) the article is about; the form field is still named movieId.
+  workId: z.string().trim().max(100).nullable(),
   score: z.number().int().min(1).max(10).nullable(),
   containsSpoilers: z.boolean(),
   seoTitle: z.string().trim().max(70).nullable(),
@@ -38,7 +39,7 @@ const articleContent = z.object({
   coverAlt: z.string().trim().max(160).nullable(),
   coverCredit: z.string().trim().max(150).nullable(),
 }).superRefine((value, ctx) => {
-  if (value.type === "REVIEW" && (!value.movieId || value.score === null)) {
+  if (value.type === "REVIEW" && (!value.workId || value.score === null)) {
     ctx.addIssue({ code: "custom", message: "A film review must name a movie and include a score." });
   }
   if (value.type === "FEATURE" && value.score !== null) {
@@ -55,7 +56,7 @@ export function parseArticleForm(form: FormData) {
   return articleContent.safeParse({
     title: form.get("title"), excerpt: form.get("excerpt"), body: form.get("body"),
     type: form.get("type"),
-    movieId: typeof form.get("movieId") === "string" && String(form.get("movieId")).trim() ? String(form.get("movieId")) : null,
+    workId: typeof form.get("movieId") === "string" && String(form.get("movieId")).trim() ? String(form.get("movieId")) : null,
     score: typeof rawScore === "string" && rawScore.trim() !== "" ? Number(rawScore) : null,
     containsSpoilers: form.get("containsSpoilers") === "on",
     seoTitle: optional("seoTitle"), seoDescription: optional("seoDescription"),

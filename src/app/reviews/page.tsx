@@ -21,7 +21,7 @@ export default async function EditorialIndex({ searchParams }: { searchParams: P
     ...(filters.q && { OR: [
       { title: { contains: filters.q, mode: "insensitive" } },
       { excerpt: { contains: filters.q, mode: "insensitive" } },
-      { movie: { is: { title: { contains: filters.q, mode: "insensitive" } } } },
+      { work: { is: { title: { contains: filters.q, mode: "insensitive" } } } },
     ] }),
   };
   const [count, authors] = await Promise.all([
@@ -41,7 +41,7 @@ export default async function EditorialIndex({ searchParams }: { searchParams: P
       id: true, slug: true, title: true, excerpt: true, type: true, score: true,
       coverUrl: true, coverAlt: true, containsSpoilers: true, publishAt: true, body: true,
       author: { select: { handle: true, displayName: true } },
-      movie: { select: { title: true } },
+      work: { select: { title: true } },
     },
     orderBy: [{ publishAt: filters.sort === "newest" ? "desc" : "asc" }, { id: "desc" }],
     skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
@@ -67,7 +67,7 @@ export default async function EditorialIndex({ searchParams }: { searchParams: P
       return <article className="panel editorialTeaser editorialDiscoveryCard" key={article.id}>
         {cover && <Link className="editorialTeaserCover" href={`/reviews/${article.slug}`}><Image unoptimized src={cover} alt={article.coverAlt || "Editorial cover"} width={600} height={338} /></Link>}
         <div className="editorialTeaserBody">
-          <span className="tag">{article.type === "REVIEW" ? "Movie review" : "Feature"}{article.movie ? ` · ${article.movie.title}` : ""}</span>
+          <span className="tag">{article.type === "REVIEW" ? "Movie review" : "Feature"}{article.work ? ` · ${article.work.title}` : ""}</span>
           <h2><Link href={`/reviews/${article.slug}`}>{article.title}</Link></h2>
           {article.containsSpoilers ? <p className="muted">Contains spoilers — open to reveal the full article.</p> : <p>{article.excerpt}</p>}
           <p className="muted">By <Link href={`/authors/${article.author.handle}`}>{article.author.displayName || `@${article.author.handle}`}</Link>

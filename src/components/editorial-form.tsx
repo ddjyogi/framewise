@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { EditorialArticle, Movie } from "@prisma/client";
+import type { EditorialArticle } from "@prisma/client";
 import type { EditorialMediaRef } from "@/lib/editorial-content";
 import { ArticleContent } from "@/components/article-content";
 
-type MovieOption = Pick<Movie, "id" | "title" | "releaseYear">;
-type Fields = Pick<EditorialArticle, "title" | "excerpt" | "body" | "type" | "movieId" | "score" | "containsSpoilers" | "version" | "seoTitle" | "seoDescription" | "coverUrl" | "coverAlt" | "coverCredit">;
+type MovieOption = { id: string; title: string; releaseYear: number | null };
+type Fields = Pick<EditorialArticle, "title" | "excerpt" | "body" | "type" | "workId" | "score" | "containsSpoilers" | "version" | "seoTitle" | "seoDescription" | "coverUrl" | "coverAlt" | "coverCredit">;
 
 export function EditorialForm({ action, article, movies, media = [] }: {
   action: (form: FormData) => Promise<void>;
@@ -46,7 +46,7 @@ export function EditorialForm({ action, article, movies, media = [] }: {
       <option value="REVIEW">Scored movie review</option><option value="FEATURE">Film essay / feature (unscored)</option>
     </select>
     <label htmlFor="article-movie">Associated movie (required for reviews)</label>
-    <select id="article-movie" name="movieId" defaultValue={article?.movieId ?? ""}>
+    <select id="article-movie" name="movieId" defaultValue={article?.workId ?? ""}>
       <option value="">No movie — features only</option>
       {movies.map((movie) => <option key={movie.id} value={movie.id}>{movie.title} ({movie.releaseYear})</option>)}
     </select>

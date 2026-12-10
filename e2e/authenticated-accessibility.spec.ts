@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { createFilm } from "./support/films";
 
 // All fixtures use the isolated framewise_test database enforced by playwright.config.ts.
 function newAccount(prefix: string) {
@@ -74,15 +75,15 @@ test("M4.8: populated member account pages pass WCAG A/AA scans on desktop and m
     const member = await db.user.findUniqueOrThrow({ where: { email: user.email } });
     for (let i = 0; i < 2; i++) {
       const key = randomUUID().replaceAll("-", "").slice(0, 10);
-      const movie = await db.movie.create({ data: {
+      const movie = await createFilm(db, {
         slug: `a11y-member-film-${key}`, title: `Accessibility Member Film ${key}`,
         releaseYear: 2026, director: "FRAMEWISE accessibility tests",
         synopsis: "A test-only film used to audit a populated private member workspace.", genres: ["Drama"],
-      } });
+      });
       movieIds.push(movie.id);
-      await db.watchlistEntry.create({ data: { userId: member.id, movieId: movie.id, state: "WANT_TO_WATCH", note: `Private viewing note ${i + 1}` } });
-      await db.rating.create({ data: { userId: member.id, movieId: movie.id, score: 8 } });
-      await db.review.create({ data: { userId: member.id, movieId: movie.id, body: `A thoughtful review of this accessibility fixture ${i + 1}, including pacing and performances.` } });
+      await db.libraryEntry.create({ data: { userId: member.id, workId: movie.id, state: "WANT", note: `Private viewing note ${i + 1}` } });
+      await db.rating.create({ data: { userId: member.id, workId: movie.id, score: 8 } });
+      await db.review.create({ data: { userId: member.id, workId: movie.id, body: `A thoughtful review of this accessibility fixture ${i + 1}, including pacing and performances.` } });
     }
     await auditAuthenticatedRoutes(page, testInfo, [
       { route: "/me", width: 1280 },
@@ -95,12 +96,12 @@ test("M4.8: populated member account pages pass WCAG A/AA scans on desktop and m
     ]);
     await page.goto("/watchlist");
     for (const id of movieIds) {
-      const movie = await db.movie.findUniqueOrThrow({ where: { id } });
+      const movie = await db.work.findUniqueOrThrow({ where: { id } });
       await expect(page.getByRole("button", { name: `Mark as watched — ${movie.title}`, exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: `Remove ${movie.title} from watchlist`, exact: true })).toBeVisible();
     }
   } finally {
-    if (movieIds.length) await db.movie.deleteMany({ where: { id: { in: movieIds } } });
+    if (movieIds.length) await db.work.deleteMany({ where: { id: { in: movieIds } } });
     await db.user.deleteMany({ where: { email: user.email } });
     await db.$disconnect();
   }
@@ -121,14 +122,14 @@ test("M4.8: populated editor and administrator workspaces pass WCAG A/AA scans",
     await signup(authorPage, author);
     const reviewer = await db.user.findUniqueOrThrow({ where: { email: author.email } });
     const key = randomUUID().replaceAll("-", "").slice(0, 12);
-    const movie = await db.movie.create({ data: {
+    const movie = await createFilm(db, {
       slug: `a11y-admin-film-${key}`, title: `Accessibility Admin Film ${key}`,
       releaseYear: 2026, director: "FRAMEWISE accessibility tests",
       synopsis: "A test-only film used for moderation and editorial accessibility checks.", genres: ["Drama"],
-    } });
+    });
     movieId = movie.id;
     const review = await db.review.create({ data: {
-      userId: reviewer.id, movieId: movie.id,
+      userId: reviewer.id, workId: movie.id,
       body: "A complete test review of the performances, tone, and structure of this fictional film.",
     } });
     await db.reviewReport.create({ data: { reviewId: review.id, reporterId: administrator.id, reason: "SPAM" } });
@@ -136,11 +137,11 @@ test("M4.8: populated editor and administrator workspaces pass WCAG A/AA scans",
       slug: `a11y-editorial-${key}`, title: `A critical look at accessibility ${key}`,
       excerpt: "An original fictional piece used to inspect the editorial drafting experience.",
       body: "A full original review of this fictional film, created solely for a browser accessibility test. It explores acting, story, cinematography, and editing, with sufficient context to support a measured critical assessment.",
-      type: "REVIEW", score: 8, movieId: movie.id, authorId: administrator.id,
+      type: "REVIEW", score: 8, workId: movie.id, authorId: administrator.id,
     } });
     await db.editorialRevision.create({ data: {
       articleId: article.id, version: 1, title: article.title, excerpt: article.excerpt,
-      body: article.body, type: article.type, score: article.score, movieId: movie.id,
+      body: article.body, type: article.type, score: article.score, workId: movie.id,
       containsSpoilers: false,
     } });
     await auditAuthenticatedRoutes(page, testInfo, [
@@ -160,7 +161,7 @@ test("M4.8: populated editor and administrator workspaces pass WCAG A/AA scans",
     await expect(page.getByRole("link", { name: `Open ${article.title}`, exact: true })).toBeVisible();
   } finally {
     if (adminId) await db.editorialArticle.deleteMany({ where: { authorId: adminId } });
-    if (movieId) await db.movie.deleteMany({ where: { id: movieId } });
+    if (movieId) await db.work.deleteMany({ where: { id: movieId } });
     await db.user.deleteMany({ where: { email: { in: [admin.email, author.email] } } });
     await db.$disconnect();
     await authorContext.close();

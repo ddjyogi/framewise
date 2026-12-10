@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
+import { createFilm } from "./support/films";
 
 const id = () => randomUUID().replaceAll("-", "").slice(0, 12);
 const account = () => { const token = id(); return { email: `m55_${token}@example.invalid`, handle: `m55_${token}`, password: `Framewise-Test-${token}!` }; };
@@ -21,8 +22,8 @@ async function book(db: PrismaClient, label: string, genres: string[]) {
 }
 async function movie(db: PrismaClient, label: string, genres: string[]) {
   const token = id();
-  return db.movie.create({ data: { slug: `m55-film-${token}`, title: `${label} ${token}`, synopsis: "A film used to test cross-media catalogue searches and recommendations.",
-    director: "M5.5 Director", releaseYear: 2025, genres } });
+  return createFilm(db, { slug: `m55-film-${token}`, title: `${label} ${token}`, synopsis: "A film used to test cross-media catalogue searches and recommendations.",
+    director: "M5.5 Director", releaseYear: 2025, genres });
 }
 async function axeCheck(page: Page, path: string) {
   const response = await page.goto(path);
@@ -54,7 +55,7 @@ test("M5.5: public search finds catalogue books and movies without exposing priv
     await expect(page).toHaveURL(/\/login(?:\?|$)/);
   } finally {
     await db.book.delete({ where: { id: written.id } });
-    await db.movie.delete({ where: { id: film.id } });
+    await db.work.delete({ where: { id: film.id } });
     await db.$disconnect();
   }
 });
@@ -77,9 +78,9 @@ test("M5.5: personal cross-media suggestions explain true matches, exclude saved
     const recommendedFilm = await movie(db, "M55 Suggested Film", [readingGenre]); movieIds.push(recommendedFilm.id);
     const watchedFilm = await movie(db, "M55 Watchlisted Film", [readingGenre]); movieIds.push(watchedFilm.id);
     const alreadyRatedBook = await book(db, "M55 Rated Book", [filmGenre]); bookIds.push(alreadyRatedBook.id);
-    await db.rating.create({ data: { userId: user.id, movieId: ratedFilm.id, score: 9 } });
+    await db.rating.create({ data: { userId: user.id, workId: ratedFilm.id, score: 9 } });
     await db.bookshelfEntry.create({ data: { userId: user.id, bookId: savedBook.id, state: "READ" } });
-    await db.watchlistEntry.create({ data: { userId: user.id, movieId: watchedFilm.id } });
+    await db.libraryEntry.create({ data: { userId: user.id, workId: watchedFilm.id } });
     await db.bookRating.create({ data: { userId: user.id, bookId: alreadyRatedBook.id, score: 8 } });
     await db.bookRecommendationSetting.upsert({ where: { userId: user.id }, create: { userId: user.id, mode: "PERSONALIZED", excludedGenres: [avoidGenre] }, update: { mode: "PERSONALIZED", excludedGenres: [avoidGenre] } });
     await page.goto("/discover/for-you");
@@ -102,7 +103,7 @@ test("M5.5: personal cross-media suggestions explain true matches, exclude saved
     await expect(bookResults.getByRole("link", { name: recommendedBook.title, exact: true })).toBeVisible();
   } finally {
     await db.book.deleteMany({ where: { id: { in: bookIds } } });
-    await db.movie.deleteMany({ where: { id: { in: movieIds } } });
+    await db.work.deleteMany({ where: { id: { in: movieIds } } });
     await db.$disconnect();
   }
 });

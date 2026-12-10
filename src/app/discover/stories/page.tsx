@@ -2,8 +2,11 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { filmInclude, filmSearchWhere, filmWhere, toFilm } from "@/lib/film";
 import { parseStoryFilters, storyPageHref } from "@/lib/cross-media";
 import { MovieCard } from "@/components/movie-card";
+import { booksEnabled } from "@/lib/features";
+import { redirect } from "next/navigation";
 import { BookCover } from "@/app/books/book-cover";
 
 export const dynamic = "force-dynamic";
@@ -16,16 +19,19 @@ export default async function StoriesAcrossMedia({ searchParams }: {
 }) {
   const filters = parseStoryFilters(await searchParams);
   const { q, kind, genre, sort } = filters;
+  // While books are off, searching "stories" is searching films.
+  if (!booksEnabled()) {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (genre) params.set("genre", genre);
+    redirect(params.size ? `/movies?${params}` : "/movies");
+  }
   const showMovies = kind !== "books";
   const showBooks = kind !== "movies";
-  const movieWhere: Prisma.MovieWhereInput = {
-    ...(q ? { OR: [
-      { title: { contains: q, mode: "insensitive" as const } },
-      { director: { contains: q, mode: "insensitive" as const } },
-      { synopsis: { contains: q, mode: "insensitive" as const } },
-    ] } : {}),
+  const movieWhere: Prisma.WorkWhereInput = filmWhere({
+    ...(q ? filmSearchWhere(q) : {}),
     ...(genre ? { genres: { has: genre } } : {}),
-  };
+  });
   const bookWhere: Prisma.BookWhereInput = {
     ...(q ? { OR: [
       { title: { contains: q, mode: "insensitive" as const } },
@@ -35,7 +41,7 @@ export default async function StoriesAcrossMedia({ searchParams }: {
     ...(genre ? { genres: { has: genre } } : {}),
   };
   const [movieCount, bookCount] = await Promise.all([
-    showMovies ? db.movie.count({ where: movieWhere }) : Promise.resolve(0),
+    showMovies ? db.work.count({ where: movieWhere }) : Promise.resolve(0),
     showBooks ? db.book.count({ where: bookWhere }) : Promise.resolve(0),
   ]);
   // A single shared page number preserves result continuity across both media.
@@ -44,10 +50,9 @@ export default async function StoriesAcrossMedia({ searchParams }: {
   const page = Math.min(filters.page, lastPage);
   const skip = (page - 1) * LIMIT;
   const [movies, books] = await Promise.all([
-    showMovies ? db.movie.findMany({ where: movieWhere,
+    showMovies ? db.work.findMany({ where: movieWhere,
       orderBy: sort === "title" ? [{ title: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "asc" }],
-      skip, take: LIMIT,
-      select: { id: true, slug: true, title: true, genres: true, releaseYear: true, director: true, posterUrl: true } }) : Promise.resolve([]),
+      skip, take: LIMIT, include: filmInclude }).then((rows) => rows.map(toFilm)) : Promise.resolve([]),
     showBooks ? db.book.findMany({ where: bookWhere,
       orderBy: sort === "title" ? [{ title: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "asc" }],
       skip, take: LIMIT,

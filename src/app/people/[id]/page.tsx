@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTmdbPerson, tmdbConfigured } from "@/lib/tmdb";
 import { tmdbImageUrl, releaseYear } from "@/lib/tmdb-normalize";
-import { db } from "@/lib/db";
+import { localSlugsByTmdbId } from "@/lib/film-data";
 import { TmdbFilmCard } from "@/components/tmdb-film-card";
 
 export default async function Person({ params }: { params: Promise<{ id: string }> }) {
@@ -14,8 +14,7 @@ export default async function Person({ params }: { params: Promise<{ id: string 
   const person = await getTmdbPerson(personId).catch(() => null);
   if (!person) return <div className="container"><Link href="/movies">← Movies</Link><h1>Person information unavailable</h1><p>We couldn&apos;t load this TMDB profile right now.</p></div>;
   const credits = (person.movie_credits?.cast ?? []).filter((c) => !c.adult && c.title && releaseYear(c.release_date)).sort((a, b) => (b.release_date ?? "").localeCompare(a.release_date ?? "")).slice(0, 24);
-  const locals = credits.length ? await db.movie.findMany({ where: { tmdbId: { in: credits.map((c) => c.id) } }, select: { tmdbId: true, slug: true } }) : [];
-  const localMap = new Map(locals.map((m) => [m.tmdbId, m.slug]));
+  const localMap = await localSlugsByTmdbId(credits.map((c) => c.id));
   const profile = tmdbImageUrl(person.profile_path, "w342");
   return <div className="container">
     <Link className="muted" href="/movies">← Browse movies</Link>

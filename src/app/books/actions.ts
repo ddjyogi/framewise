@@ -11,6 +11,7 @@ import { parseBookInput, bookWorkKey } from "@/lib/book-input";
 import { parseScore, reviewSchema } from "@/lib/validation";
 import { canInteractWithReview, parseReviewReport } from "@/lib/review-feedback";
 import { bookFeedbackDestination, type BookReviewOrigin } from "@/lib/book-community";
+import { requireBooks } from "@/lib/features-server";
 
 async function bookOr404(bookId: string) {
   const book = await db.book.findUnique({ where: { id: bookId }, select: { id: true, slug: true } });
@@ -19,6 +20,7 @@ async function bookOr404(bookId: string) {
 }
 
 export async function createBook(form: FormData) {
+  requireBooks();
   const user = await requireUser();
   if (user.role !== "ADMIN") notFound();
   await enforceUserWriteLimit(user.id);
@@ -57,6 +59,7 @@ export async function createBook(form: FormData) {
 }
 
 export async function rateBook(bookId: string, form: FormData) {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   const book = await bookOr404(bookId);
@@ -73,6 +76,7 @@ export async function rateBook(bookId: string, form: FormData) {
 }
 
 export async function saveBookReview(bookId: string, form: FormData) {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   const book = await bookOr404(bookId);
@@ -94,6 +98,7 @@ export async function saveBookReview(bookId: string, form: FormData) {
 
 const STATES: ReadingState[] = ["WANT_TO_READ", "READING", "READ"];
 export async function setBookshelf(bookId: string, desired: ReadingState | "REMOVE", source: "BOOK" | "SHELF") {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   if (source !== "BOOK" && source !== "SHELF") throw new Error("Invalid destination");
@@ -135,6 +140,7 @@ export async function setBookshelf(bookId: string, desired: ReadingState | "REMO
 }
 
 export async function moderateBookReview(reviewId: string, form: FormData) {
+  requireBooks();
   const user = await requireUser();
   if (!canModerate(user.role)) notFound();
   await enforceUserWriteLimit(user.id);
@@ -161,6 +167,7 @@ export async function moderateBookReview(reviewId: string, form: FormData) {
 // M5.2: Book-review feedback uses a separate table from film feedback.
 // Only visible reviews by other members can be voted on or reported.
 export async function setBookReviewHelpful(reviewId: string, desired: "ADD" | "REMOVE", origin: BookReviewOrigin) {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   if ((desired !== "ADD" && desired !== "REMOVE") || !["BOOK", "MEMBER", "COMMUNITY"].includes(origin)) throw new Error("Invalid feedback operation");
@@ -181,6 +188,7 @@ export async function setBookReviewHelpful(reviewId: string, desired: "ADD" | "R
 }
 
 export async function submitBookReviewReport(reviewId: string, origin: BookReviewOrigin, form: FormData) {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   if (!["BOOK", "MEMBER", "COMMUNITY"].includes(origin)) throw new Error("Invalid report origin");
@@ -200,6 +208,7 @@ export async function submitBookReviewReport(reviewId: string, origin: BookRevie
 }
 
 export async function decideBookReviewReport(reportId: string, decision: "RESOLVE" | "DISMISS", form: FormData) {
+  requireBooks();
   const user = await requireUser();
   if (!canModerate(user.role)) notFound();
   await enforceUserWriteLimit(user.id);

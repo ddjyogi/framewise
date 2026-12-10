@@ -5,7 +5,7 @@ import { indexingOrigin } from "@/lib/launch-seo";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { communityScore } from "@/lib/movie-score";
+import { filmInclude, filmWhere, storedScore, toFilm } from "@/lib/film";
 import { rankRelatedFilms } from "@/lib/compare";
 import { editorialScore, publishedEditorialWhere } from "@/lib/editorial";
 import { rateMovie, saveReview, setWatchlist } from "@/app/actions";
@@ -31,16 +31,18 @@ const notices: Record<string, string> = {
 };
 
 export const dynamic = "force-dynamic";
+const REVIEWS_SHOWN = 50;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const movie = await db.movie.findUnique({
-    where: { slug },
-    select: { slug: true, title: true, synopsis: true, releaseYear: true, posterUrl: true },
+  const work = await db.work.findFirst({
+    where: filmWhere({ slug }),
+    select: { slug: true, title: true, summary: true, releaseYear: true, imageUrl: true },
   });
-  if (!movie) return { robots: { index: false, follow: false } };
-  const title = `${movie.title} (${movie.releaseYear}) | FRAMEWISE`;
-  const description = movie.synopsis.replace(/\s+/g, " ").slice(0, 155);
+  if (!work) return { robots: { index: false, follow: false } };
+  const movie = { slug: work.slug, title: work.title, posterUrl: work.imageUrl };
+  const title = `${work.title} (${work.releaseYear}) | FRAMEWISE`;
+  const description = work.summary.replace(/\s+/g, " ").slice(0, 155);
   const origin = indexingOrigin();
   // Only known provider poster URLs can be advertised as rich-media metadata.
   const image = movie.posterUrl?.startsWith("https://image.tmdb.org/t/p/") ? movie.posterUrl : null;
@@ -68,22 +70,26 @@ export default async function MovieDetail({
   const { slug } = await params;
   const { notice } = await searchParams;
   const user = await currentUser();
-  const movie = await db.movie.findUnique({
-    where: { slug },
-    include: {
-      ratings: { select: { userId: true, score: true } },
-      reviews: {
-        include: {
-          user: { select: { handle: true } },
-          _count: { select: { helpfulVotes: true } },
-          helpfulVotes: { where: { userId: user?.id ?? "" }, select: { userId: true } },
-          reports: { where: { reporterId: user?.id ?? "" }, select: { id: true } },
-        },
-        orderBy: { createdAt: "desc" },
+  const work = await db.work.findFirst({ where: filmWhere({ slug }), include: filmInclude });
+  if (!work) notFound();
+  const movie = toFilm(work);
+  // Totals are kept on the film by the database; only the reviews shown are loaded.
+  const [publicReviews, ownRating, ownReview, saved] = await Promise.all([
+    db.review.findMany({
+      where: { workId: movie.id, status: "VISIBLE" },
+      include: {
+        user: { select: { handle: true } },
+        _count: { select: { helpfulVotes: true } },
+        helpfulVotes: { where: { userId: user?.id ?? "" }, select: { userId: true } },
+        reports: { where: { reporterId: user?.id ?? "" }, select: { id: true } },
       },
-    },
-  });
-  if (!movie) notFound();
+      orderBy: { createdAt: "desc" },
+      take: REVIEWS_SHOWN,
+    }),
+    user ? db.rating.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
+    user ? db.review.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
+    user ? db.libraryEntry.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
+  ]);
   // Cached provider data is optional. Member actions and local details work offline.
   const external =
     movie.tmdbId && tmdbConfigured() && process.env.FRAMEWISE_E2E !== "1"
@@ -101,26 +107,21 @@ export default async function MovieDetail({
       : [];
   const trailer = external ? pickTrailer(external) : null;
   const relatedCandidates = movie.genres.length
-    ? await db.movie.findMany({
-        where: { id: { not: movie.id }, genres: { hasSome: movie.genres } },
+    ? (await db.work.findMany({
+        where: filmWhere({ id: { not: movie.id }, genres: { hasSome: movie.genres } }),
+        include: filmInclude,
         orderBy: { createdAt: "desc" },
         take: 80,
-      })
+      })).map(toFilm)
     : [];
   const related = rankRelatedFilms(movie, relatedCandidates, 4);
-  const score = communityScore(movie.ratings, movie.reviews);
+  const score = storedScore(movie);
   const editorialReviews = await db.editorialArticle.findMany({
-    where: { ...publishedEditorialWhere(), movieId: movie.id, type: "REVIEW" },
+    where: { ...publishedEditorialWhere(), workId: movie.id, type: "REVIEW" },
     select: { id: true, slug: true, title: true, score: true, author: { select: { handle: true } } },
     orderBy: { publishAt: "desc" },
   });
   const critic = editorialScore(editorialReviews.map((article) => article.score));
-  const publicReviews = movie.reviews.filter((r) => r.status === "VISIBLE");
-  const ownRating = movie.ratings.find((r) => r.userId === user?.id);
-  const ownReview = movie.reviews.find((r) => r.userId === user?.id);
-  const saved = user
-    ? await db.watchlistEntry.findUnique({ where: { userId_movieId: { userId: user.id, movieId: movie.id } } })
-    : null;
 
   return (
     <div className="container">
@@ -293,8 +294,11 @@ export default async function MovieDetail({
         </section>
       )}
       <section className="panel">
-        <h2>Community reviews ({publicReviews.length})</h2>
+        <h2>Community reviews ({movie.reviewCount})</h2>
         {publicReviews.length === 0 && <p className="muted">Be the first to write a public review.</p>}
+        {movie.reviewCount > publicReviews.length && (
+          <p className="muted">Showing the {publicReviews.length} most recent reviews.</p>
+        )}
         {publicReviews.map((review) => (
           <article className="review" key={review.id}>
             <strong>

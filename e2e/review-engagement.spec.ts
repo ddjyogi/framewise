@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { createFilm } from "./support/films";
 
 function member() {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -18,13 +19,13 @@ async function signup(page: Page, account: ReturnType<typeof member>) {
 
 async function reviewFixture(db: PrismaClient, authorEmail: string) {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
-  const movie = await db.movie.create({ data: {
+  const movie = await createFilm(db, {
     slug: `feedback-movie-${suffix}`, title: `Feedback Movie ${suffix}`,
     synopsis: "A review-feedback test film in the isolated E2E database.", releaseYear: 2026, director: "FRAMEWISE test", genres: ["Drama"],
-  } });
+  });
   const author = await db.user.findUniqueOrThrow({ where: { email: authorEmail } });
   const review = await db.review.create({ data: {
-    userId: author.id, movieId: movie.id, body: "An insightful film about how thoughtful choices change a community over time.",
+    userId: author.id, workId: movie.id, body: "An insightful film about how thoughtful choices change a community over time.",
   } });
   return { movie, review, author };
 }

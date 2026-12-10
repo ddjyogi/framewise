@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { filmInclude, filmWhere, toFilm } from "@/lib/film";
 import { searchTmdbMovies, tmdbConfigured } from "@/lib/tmdb";
 import { releaseYear, tmdbImageUrl } from "@/lib/tmdb-normalize";
 import { MoviePoster } from "@/components/movie-poster";
@@ -27,10 +28,10 @@ export default async function CatalogAdmin({ searchParams }: { searchParams: Pro
   }
   const ids = results.map((r) => r.id);
   const titles = results.map((r) => r.title);
-  const locals = ids.length ? await db.movie.findMany({
-    where: { OR: [{ tmdbId: { in: ids } }, { title: { in: titles } }] },
-    select: { id: true, slug: true, title: true, releaseYear: true, tmdbId: true },
-  }) : [];
+  const locals = ids.length ? (await db.work.findMany({
+    where: filmWhere({ OR: [{ film: { is: { tmdbId: { in: ids } } } }, { title: { in: titles } }] }),
+    include: filmInclude,
+  })).map(toFilm) : [];
 
   return <div className="container">
     <div className="eyebrow">Administrator workspace</div>

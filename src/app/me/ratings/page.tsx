@@ -15,7 +15,7 @@ export default async function RatingHistory({ searchParams }: { searchParams: Pr
   const pageCount = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(pageCount, historyPage(query.page));
   const orderBy: Prisma.RatingOrderByWithRelationInput = sort === "highest" ? { score: "desc" } : sort === "lowest" ? { score: "asc" } : { updatedAt: sort === "oldest" ? "asc" : "desc" };
-  const ratings = await db.rating.findMany({ where: { userId: user.id }, include: { movie: { select: { title: true, slug: true, releaseYear: true } } }, orderBy: [orderBy, { id: "asc" }], skip: (page-1)*perPage, take: perPage });
+  const ratings = await db.rating.findMany({ where: { userId: user.id }, include: { work: { select: { title: true, slug: true, releaseYear: true } } }, orderBy: [orderBy, { id: "asc" }], skip: (page-1)*perPage, take: perPage });
   const url = (order: string, pg: number) => `/me/ratings?sort=${order}&page=${pg}`;
   return <div className="container memberPage">
     <p><Link href="/me">← Film activity</Link></p><div className="eyebrow">Your personal film history</div><h1>Ratings</h1>
@@ -25,8 +25,8 @@ export default async function RatingHistory({ searchParams }: { searchParams: Pr
     </nav>
     {ratings.length === 0 && <div className="empty">No ratings yet. <Link href="/movies">Find a movie</Link>.</div>}
     <div className="memberHistoryRows">{ratings.map((rating) => <article key={rating.id} className="memberHistoryRow">
-      <div><h2><Link href={`/movies/${rating.movie.slug}`}>{rating.movie.title}</Link></h2><p className="muted">{rating.movie.releaseYear} · Updated {rating.updatedAt.toLocaleDateString("en-CA")}</p></div>
-      <div className="memberScore"><strong>{rating.score}/10</strong><Link href={`/movies/${rating.movie.slug}`}>Edit rating</Link></div>
+      <div><h2><Link href={`/movies/${rating.work.slug}`}>{rating.work.title}</Link></h2><p className="muted">{rating.work.releaseYear} · Updated {rating.updatedAt.toLocaleDateString("en-CA")}</p></div>
+      <div className="memberScore"><strong>{rating.score}/10</strong><Link href={`/movies/${rating.work.slug}`}>Edit rating</Link></div>
     </article>)}</div>
     {pageCount > 1 && <nav className="memberPagination" aria-label="Rating history pages">
       {page > 1 && <Link href={url(sort,page-1)}>← Previous</Link>}<span>Page {page} of {pageCount}</span>{page < pageCount && <Link href={url(sort,page+1)}>Next →</Link>}

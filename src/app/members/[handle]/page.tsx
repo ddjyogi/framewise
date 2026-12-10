@@ -7,6 +7,7 @@ import { currentUser } from "@/lib/auth";
 import { ReviewFeedbackControls } from "@/components/review-feedback-controls";
 import { BookReviewFeedbackControls } from "@/components/book-review-feedback-controls";
 import { publicReviewedGenres } from "@/lib/reading-personalization";
+import { booksEnabled } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +29,10 @@ export default async function PublicMemberProfile({ params, searchParams }: { pa
       _count: { select: { helpfulVotes: true } },
       helpfulVotes: { where: { userId: viewer?.id ?? "" }, select: { userId: true } },
       reports: { where: { reporterId: viewer?.id ?? "" }, select: { id: true } },
-      movie: { select: { slug: true, title: true } } },
+      work: { select: { slug: true, title: true } } },
   });
-  const bookReviews = await db.bookReview.findMany({
+  const books = booksEnabled();
+  const bookReviews = !books ? [] : await db.bookReview.findMany({
     where: { userId: member.id, status: "VISIBLE" }, orderBy: { updatedAt: "desc" }, take: 20,
     select: { id: true, userId: true, body: true, containsSpoilers: true, updatedAt: true,
       _count: { select: { helpfulVotes: true } },
@@ -62,13 +64,14 @@ export default async function PublicMemberProfile({ params, searchParams }: { pa
     {reviews.length === 0 && <div className="empty">No public reviews yet.</div>}
     <div className="memberReviewList">
       {reviews.map((review) => <article className="panel" key={review.id}>
-        <h3><Link href={`/movies/${review.movie.slug}`}>{review.movie.title}</Link></h3>
+        <h3><Link href={`/movies/${review.work.slug}`}>{review.work.title}</Link></h3>
         <p className="muted">Updated {review.updatedAt.toLocaleDateString("en-CA")}</p>
         {review.containsSpoilers ? <details><summary>Contains spoilers — reveal review</summary><p className="memberReviewBody">{review.body}</p></details> : <p className="memberReviewBody">{review.body}</p>}
         <ReviewFeedbackControls reviewId={review.id} helpfulCount={review._count.helpfulVotes} isHelpful={review.helpfulVotes.length > 0} alreadyReported={review.reports.length > 0} viewerId={viewer?.id ?? null} authorId={review.userId} origin="MEMBER" />
-        <Link href={`/movies/${review.movie.slug}`}>Movie details →</Link>
+        <Link href={`/movies/${review.work.slug}`}>Movie details →</Link>
       </article>)}
     </div>
+    {books && <>
     <h2>Public book reviews</h2>
     <p className="muted">Recent public book reviews. Private reading shelves and moderated reviews are never listed.</p>
     {bookReviews.length === 0 && <p className="empty">No public book reviews yet.</p>}
@@ -82,5 +85,6 @@ export default async function PublicMemberProfile({ params, searchParams }: { pa
           viewerId={viewer?.id ?? null} authorId={review.userId} origin="MEMBER" />
       </article>)}
     </div>
+    </>}
   </div>;
 }

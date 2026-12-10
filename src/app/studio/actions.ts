@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { enforceUserWriteLimit } from "@/lib/rate-limit";
 import { parseMediaForm } from "@/lib/editorial-media";
 import { parseEditorialProfile } from "@/lib/editorial-profile";
+import { filmWhere } from "@/lib/film";
 import { canEditEditorial, canEditDraft, canReschedule, canWriteEditorial, nextEditorialStatus, parseArticleForm, safeSlug, validPublishAt, type EditorialAction } from "@/lib/editorial";
 
 async function requireContributor() {
@@ -17,9 +18,9 @@ async function requireContributor() {
   return user;
 }
 
-async function validMovie(movieId: string | null) {
-  if (!movieId) return true;
-  return (await db.movie.count({ where: { id: movieId } })) === 1;
+async function validMovie(workId: string | null) {
+  if (!workId) return true;
+  return (await db.work.count({ where: filmWhere({ id: workId }) })) === 1;
 }
 
 function invalidatePublic(movieSlug?: string) {
@@ -33,11 +34,11 @@ export async function createEditorial(form: FormData) {
   const user = await requireContributor();
   const parsed = parseArticleForm(form);
   if (!parsed.success) redirect("/studio/new?notice=invalid");
-  if (!(await validMovie(parsed.data.movieId))) redirect("/studio/new?notice=invalid");
+  if (!(await validMovie(parsed.data.workId))) redirect("/studio/new?notice=invalid");
   const data = parsed.data;
   const slug = `${safeSlug(data.title)}-${randomUUID().slice(0, 12)}`;
   const article = await db.editorialArticle.create({ data: {
-    slug, title: data.title, excerpt: data.excerpt, body: data.body, type: data.type, movieId: data.movieId,
+    slug, title: data.title, excerpt: data.excerpt, body: data.body, type: data.type, workId: data.workId,
     score: data.score, containsSpoilers: data.containsSpoilers, authorId: user.id,
     revisions: { create: { version: 1, ...data } },
     events: { create: { actorId: user.id, action: "CREATE", toStatus: "DRAFT" } },
@@ -50,7 +51,7 @@ export async function saveEditorial(articleId: string, form: FormData) {
   const user = await requireContributor();
   const parsed = parseArticleForm(form);
   if (!parsed.success) redirect(`/studio/articles/${articleId}?notice=invalid`);
-  if (!(await validMovie(parsed.data.movieId))) redirect(`/studio/articles/${articleId}?notice=invalid`);
+  if (!(await validMovie(parsed.data.workId))) redirect(`/studio/articles/${articleId}?notice=invalid`);
   const expectedVersion = Number(form.get("version"));
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) redirect(`/studio/articles/${articleId}?notice=conflict`);
 
@@ -88,7 +89,7 @@ export async function transitionEditorial(articleId: string, form: FormData) {
   if (requested === "REQUEST_CHANGES" && note.length < 10) redirect(`/studio/articles/${articleId}?notice=reason-required`);
 
   const result = await db.$transaction(async (tx) => {
-    const before = await tx.editorialArticle.findUnique({ where: { id: articleId }, select: { authorId: true, status: true, version: true, movieId: true, publishAt: true } });
+    const before = await tx.editorialArticle.findUnique({ where: { id: articleId }, select: { authorId: true, status: true, version: true, workId: true, publishAt: true } });
     if (!before) return { result: "missing" as const };
     const isAuthor = before.authorId === user.id;
     const isEditor = canEditEditorial(user.role);
@@ -112,7 +113,7 @@ export async function transitionEditorial(articleId: string, form: FormData) {
       fromStatus: before.status, toStatus: after,
       note: note || null,
     } });
-    const movie = before.movieId ? await tx.movie.findUnique({ where: { id: before.movieId }, select: { slug: true } }) : null;
+    const movie = before.workId ? await tx.work.findUnique({ where: { id: before.workId }, select: { slug: true } }) : null;
     return { result: "saved" as const, movieSlug: movie?.slug };
   });
   if (result.result === "missing" || result.result === "forbidden") notFound();

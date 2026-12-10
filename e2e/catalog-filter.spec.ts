@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { createFilm } from "./support/films";
 
 test("local catalogue filters preserve movie identity and navigation", async ({ page }) => {
   const prisma = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
@@ -8,7 +9,7 @@ test("local catalogue filters preserve movie identity and navigation", async ({ 
   const title = `Filter Sample ${suffix}`;
   const slug = `filter-sample-${suffix}`;
   try {
-    await prisma.movie.create({ data: { title, slug, releaseYear: 2025, director: "Test Director", genres: ["Drama"], synopsis: "Isolated catalogue filter acceptance test movie." } });
+    await createFilm(prisma, { title, slug, releaseYear: 2025, director: "Test Director", genres: ["Drama"], synopsis: "Isolated catalogue filter acceptance test movie." });
     await page.goto(`/movies?q=${encodeURIComponent(title)}&genre=Drama&year=2025`);
     await expect(page.getByRole("link", { name: new RegExp(title) })).toHaveCount(1);
     await page.getByRole("link", { name: new RegExp(title) }).click();
@@ -17,7 +18,7 @@ test("local catalogue filters preserve movie identity and navigation", async ({ 
     await page.goto(`/movies?q=${encodeURIComponent(title)}&genre=Comedy`);
     await expect(page.getByText("No movies found")).toBeVisible();
   } finally {
-    await prisma.movie.deleteMany({ where: { slug } });
+    await prisma.work.deleteMany({ where: { slug } });
     await prisma.$disconnect();
   }
 });

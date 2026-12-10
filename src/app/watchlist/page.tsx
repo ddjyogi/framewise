@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { saveWatchlistNote, setWatchlist, setWatchlistState } from "@/app/actions";
 import { MoviePoster } from "@/components/movie-poster";
 import { watchlistFilter, watchlistSort } from "@/lib/member-filters";
+import { filmInclude, toFilm } from "@/lib/film";
 
 const alerts: Record<string, string> = {
   removed: "Movie removed from your watchlist.",
@@ -22,19 +23,22 @@ export default async function Watchlist({ searchParams }: {
   const query = await searchParams;
   const status = watchlistFilter(query.status);
   const sort = watchlistSort(query.sort);
-  const where: Prisma.WatchlistEntryWhereInput = {
-    userId: user.id,
-    ...(status === "want" ? { state: "WANT_TO_WATCH" } : status === "watched" ? { state: "WATCHED" } : {}),
+  // A film's watchlist is the film part of the member's library: WANT = want to watch, DONE = watched.
+  const films = { userId: user.id, work: { mediaType: "FILM" } } satisfies Prisma.LibraryEntryWhereInput;
+  const where: Prisma.LibraryEntryWhereInput = {
+    ...films,
+    ...(status === "want" ? { state: { not: "DONE" } } : status === "watched" ? { state: "DONE" } : {}),
   };
-  const orderBy: Prisma.WatchlistEntryOrderByWithRelationInput =
-    sort === "title" ? { movie: { title: "asc" } }
+  const orderBy: Prisma.LibraryEntryOrderByWithRelationInput =
+    sort === "title" ? { work: { title: "asc" } }
       : { createdAt: sort === "oldest" ? "asc" : "desc" };
-  const [entries, wantCount, watchedCount] = await Promise.all([
-    db.watchlistEntry.findMany({ where, include: { movie: true }, orderBy }),
-    db.watchlistEntry.count({ where: { userId: user.id, state: "WANT_TO_WATCH" } }),
-    db.watchlistEntry.count({ where: { userId: user.id, state: "WATCHED" } }),
+  const [rows, total, watchedCount] = await Promise.all([
+    db.libraryEntry.findMany({ where, include: { work: { include: filmInclude } }, orderBy }),
+    db.libraryEntry.count({ where: films }),
+    db.libraryEntry.count({ where: { ...films, state: "DONE" } }),
   ]);
-  const total = wantCount + watchedCount;
+  const wantCount = total - watchedCount;
+  const entries = rows.map((row) => ({ ...row, movieId: row.workId, movie: toFilm(row.work), watched: row.state === "DONE" }));
   const url = (filter: string, order: string) => `/watchlist?status=${filter}&sort=${order}`;
   return <div className="container memberPage">
     <div className="eyebrow">Your film collection</div><h1>Your watchlist</h1>
@@ -56,10 +60,10 @@ export default async function Watchlist({ searchParams }: {
         <div className="cardBody">
           <h3><Link href={`/movies/${entry.movie.slug}`}>{entry.movie.title}</Link></h3>
           <p className="muted">{entry.movie.releaseYear} · Saved {entry.createdAt.toLocaleDateString("en-CA")}</p>
-          <span className="memberStateLabel">{entry.state === "WATCHED" ? "Watched" : "Want to watch"}</span>
-          {entry.watchedAt && <p className="muted">Marked watched {entry.watchedAt.toLocaleDateString("en-CA")}</p>}
-          <form action={setWatchlistState.bind(null, entry.movieId, entry.state === "WATCHED" ? "WANT_TO_WATCH" : "WATCHED")}>
-            <button type="submit" className="secondaryButton" aria-label={`${entry.state === "WATCHED" ? "Move to Want to watch" : "Mark as watched"} — ${entry.movie.title}`}>{entry.state === "WATCHED" ? "Move to Want to watch" : "Mark as watched"}</button>
+          <span className="memberStateLabel">{entry.watched ? "Watched" : "Want to watch"}</span>
+          {entry.watched && entry.finishedAt && <p className="muted">Marked watched {entry.finishedAt.toLocaleDateString("en-CA")}</p>}
+          <form action={setWatchlistState.bind(null, entry.movieId, entry.watched ? "WANT" : "DONE")}>
+            <button type="submit" className="secondaryButton" aria-label={`${entry.watched ? "Move to Want to watch" : "Mark as watched"} — ${entry.movie.title}`}>{entry.watched ? "Move to Want to watch" : "Mark as watched"}</button>
           </form>
           <details className="memberNoteEditor"><summary>{entry.note ? "Edit private note" : "Add private note"}</summary>
             <form className="form" action={saveWatchlistNote.bind(null, entry.movieId)}>

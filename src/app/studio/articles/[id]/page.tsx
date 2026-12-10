@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { filmWhere } from "@/lib/film";
 import { canEditDraft, canEditEditorial, canReschedule, canWriteEditorial } from "@/lib/editorial";
 import { ArticleContent } from "@/components/article-content";
 import { PublicationTimeField } from "@/components/publication-time-field";
@@ -43,7 +44,7 @@ export default async function EditorialWorkspace({
     include: {
       author: { select: { handle: true } },
       editor: { select: { handle: true } },
-      movie: { select: { title: true, slug: true, releaseYear: true } },
+      work: { select: { title: true, slug: true, releaseYear: true } },
       media: { orderBy: { createdAt: "asc" } },
       revisions: { orderBy: { version: "desc" }, take: 20 },
       events: { orderBy: { createdAt: "desc" }, take: 30, include: { actor: { select: { handle: true } } } },
@@ -54,14 +55,15 @@ export default async function EditorialWorkspace({
   const isAuthor = article.authorId === user.id;
   const canSave = isAuthor && canEditDraft(article.status);
   const movies = canSave
-    ? await db.movie.findMany({
+    ? await db.work.findMany({
+        where: filmWhere(),
         select: { id: true, title: true, releaseYear: true },
         orderBy: { title: "asc" },
         take: 250,
       })
     : [];
-  if (canSave && article.movieId && !movies.some((movie) => movie.id === article.movieId) && article.movie) {
-    movies.push({ id: article.movieId, title: article.movie.title, releaseYear: article.movie.releaseYear });
+  if (canSave && article.workId && !movies.some((movie) => movie.id === article.workId) && article.work) {
+    movies.push({ id: article.workId, title: article.work.title, releaseYear: article.work.releaseYear });
   }
 
   return (
@@ -77,7 +79,7 @@ export default async function EditorialWorkspace({
       <p className="muted">
         Written by @{article.author.handle}
         {article.editor ? ` · Editor @${article.editor.handle}` : ""}
-        {article.movie ? ` · ${article.movie.title}` : ""}
+        {article.work ? ` · ${article.work.title}` : ""}
       </p>
       {notice && messages[notice] && (
         <p className="notice" role="status">

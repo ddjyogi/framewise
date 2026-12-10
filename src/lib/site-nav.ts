@@ -65,25 +65,32 @@ export function isActivePath(pathname: string, item: Pick<NavItem, "match" | "ex
 export type MenuItem = { href: string; label: string; icon: IconName; hint?: string; count?: number };
 export type MenuSection = { label: string; items: MenuItem[] };
 
-export const ACCOUNT_SECTIONS: MenuSection[] = [
-  {
-    label: "Library",
-    items: [
-      { href: "/watchlist", label: "Watchlist", icon: "bookmark", hint: "Films" },
-      { href: "/bookshelf", label: "Bookshelf", icon: "shelf", hint: "Books" },
-      { href: "/me/ratings", label: "Ratings", icon: "star", hint: "Films" },
-      { href: "/me/reviews", label: "Reviews", icon: "pen", hint: "Films" },
-    ],
-  },
-  {
-    label: "For you",
-    items: [
-      { href: "/me", label: "Film activity", icon: "chart" },
-      { href: "/me/reading", label: "Reading insights", icon: "chart" },
-      { href: "/discover/for-you", label: "Recommendations", icon: "sparkle" },
-    ],
-  },
-];
+/** Book items appear only while books are switched on (see lib/features.ts). */
+export function accountSections(books: boolean): MenuSection[] {
+  return [
+    {
+      label: "Library",
+      items: [
+        { href: "/watchlist", label: "Watchlist", icon: "bookmark", hint: "Films" },
+        ...(books ? [{ href: "/bookshelf", label: "Bookshelf", icon: "shelf", hint: "Books" } satisfies MenuItem] : []),
+        { href: "/me/ratings", label: "Ratings", icon: "star", hint: "Films" },
+        { href: "/me/reviews", label: "Reviews", icon: "pen", hint: "Films" },
+      ],
+    },
+    {
+      label: "For you",
+      items: [
+        { href: "/me", label: "Film activity", icon: "chart" },
+        ...(books
+          ? [
+              { href: "/me/reading", label: "Reading insights", icon: "chart" } satisfies MenuItem,
+              { href: "/discover/for-you", label: "Recommendations", icon: "sparkle" } satisfies MenuItem,
+            ]
+          : []),
+      ],
+    },
+  ];
+}
 
 export type WorkspaceQueues = { filmReports: number; bookReports: number; articlesInReview: number };
 export const EMPTY_QUEUES: WorkspaceQueues = { filmReports: 0, bookReports: 0, articlesInReview: 0 };
@@ -92,7 +99,7 @@ const writesEditorial = (role: string) => role === "CONTRIBUTOR" || role === "ED
 const editsEditorial = (role: string) => role === "EDITOR" || role === "ADMIN";
 
 /** Staff tools, filtered to exactly what each role may open today. Empty for members. */
-export function workspaceSections(role: string, queues: WorkspaceQueues = EMPTY_QUEUES): MenuSection[] {
+export function workspaceSections(role: string, queues: WorkspaceQueues = EMPTY_QUEUES, books = false): MenuSection[] {
   const sections: MenuSection[] = [];
   if (writesEditorial(role)) {
     sections.push({
@@ -114,14 +121,14 @@ export function workspaceSections(role: string, queues: WorkspaceQueues = EMPTY_
       label: "Moderation",
       items: [
         { href: "/admin/moderation", label: "Film review reports", icon: "flag", count: queues.filmReports },
-        { href: "/admin/books#book-reports", label: "Book review reports", icon: "flag", count: queues.bookReports },
+        ...(books ? [{ href: "/admin/books#book-reports", label: "Book review reports", icon: "flag", count: queues.bookReports } satisfies MenuItem] : []),
       ],
     });
     const catalogue: MenuItem[] = [];
     if (role === "ADMIN") catalogue.push({ href: "/admin/catalog", label: "Import films", icon: "import", hint: "TMDB" });
-    catalogue.push({ href: "/admin/books", label: "Manage books", icon: "book" });
+    if (books) catalogue.push({ href: "/admin/books", label: "Manage books", icon: "book" });
     if (role === "ADMIN") catalogue.push({ href: "/admin/curation", label: "Editor's picks", icon: "award" });
-    sections.push({ label: "Catalogue", items: catalogue });
+    if (catalogue.length) sections.push({ label: "Catalogue", items: catalogue });
   }
   return sections;
 }
@@ -130,8 +137,8 @@ export const hasWorkspace = (role: string) => workspaceSections(role).length > 0
 export const hasAdminHome = (role: string) => role === "ADMIN";
 
 /** Total items waiting for this role: drives the dot on the Workspace button. */
-export function waitingCount(role: string, queues: WorkspaceQueues): number {
-  return workspaceSections(role, queues)
+export function waitingCount(role: string, queues: WorkspaceQueues, books = false): number {
+  return workspaceSections(role, queues, books)
     .flatMap((section) => section.items)
     .reduce((sum, item) => sum + (item.count ?? 0), 0);
 }

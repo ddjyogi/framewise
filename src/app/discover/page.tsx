@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { currentUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { localSlugsByTmdbId } from "@/lib/film-data";
 import { discoverLocal, discoverForUser } from "@/lib/discovery-data";
 import { getTmdbShelf, tmdbConfigured, type TmdbShelf } from "@/lib/tmdb";
 import { MovieCard } from "@/components/movie-card";
 import { TmdbFilmCard } from "@/components/tmdb-film-card";
 import type { TmdbSearchMovie } from "@/lib/tmdb-normalize";
+import { booksEnabled, searchPath } from "@/lib/features";
 
 function LocalRail({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   return <section className="discoverySection"><div className="discoverySectionHeader"><div><h2>{title}</h2><p className="muted">{subtitle}</p></div></div><div className="grid mediaRail">{children}</div></section>;
@@ -27,6 +28,7 @@ function takeUnique<T, K>(items: readonly T[], used: Set<K>, key: (item: T) => K
 export const metadata: Metadata = { title: "Explore films and books | FRAMEWISE", description: "Discover films, books, reviews, and stories from around the world." };
 
 export default async function Discover() {
+  const books = booksEnabled();
   const user = await currentUser();
   const [local, forYou] = await Promise.all([discoverLocal(), user ? discoverForUser(user.id) : Promise.resolve([])]);
   // External lists are read-only and never auto-imported. Skip external network in isolated E2E tests.
@@ -37,8 +39,7 @@ export default async function Discover() {
   const publicShelves = new Map<TmdbShelf, TmdbSearchMovie[]>();
   external.forEach((result, index) => { if (result.status === "fulfilled") publicShelves.set(shelves[index], result.value.results.slice(0, 8)); });
   const ids = [...new Set([...publicShelves.values()].flatMap((movies) => movies.map((movie) => movie.id)))];
-  const imported = ids.length ? await db.movie.findMany({ where: { tmdbId: { in: ids } }, select: { tmdbId: true, slug: true } }) : [];
-  const known = new Map(imported.map((m) => [m.tmdbId, m.slug]));
+  const known = await localSlugsByTmdbId(ids);
   const usedExternal = new Set<number>();
   const worldwideNow = takeUnique([...(publicShelves.get("trending") ?? []), ...(publicShelves.get("popular") ?? []), ...(publicShelves.get("now_playing") ?? [])], usedExternal, (movie) => movie.id, 4);
   const acclaimed = takeUnique(publicShelves.get("top_rated") ?? [], usedExternal, (movie) => movie.id, 4);
@@ -53,20 +54,20 @@ export default async function Discover() {
     <div className="exploreIntro">
       <div className="eyebrow">One place to begin</div>
       <h1 className="discoveryHeadline">Explore stories.</h1>
-      <p className="muted">Search across films and books, browse thoughtful collections, or step into cinema from around the world.</p>
-      <form action="/discover/stories" method="get" className="exploreSearch" role="search">
-        <label htmlFor="explore-search" className="srOnly">Search films and books</label>
+      <p className="muted">{books ? "Search across films and books" : "Search the film catalogue"}, browse thoughtful collections, or step into cinema from around the world.</p>
+      <form action={searchPath(books)} method="get" className="exploreSearch" role="search">
+        <label htmlFor="explore-search" className="srOnly">{books ? "Search films and books" : "Search films"}</label>
         <input id="explore-search" type="search" name="q" maxLength={80} placeholder="Search a title, creator, or subject" />
         <button type="submit">Search stories</button>
       </form>
     </div>
     <nav className="exploreSwitch" aria-label="Browse by media">
       <Link href="/movies"><span>Films</span><small>Browse and compare</small></Link>
-      <Link href="/books"><span>Books</span><small>Read and collect</small></Link>
+      {books && <Link href="/books"><span>Books</span><small>Read and collect</small></Link>}
       <Link href="/reviews"><span>Reviews</span><small>Criticism and essays</small></Link>
       <Link href="/discover/world"><span>World cinema</span><small>Language and country</small></Link>
     </nav>
-    <div className="discoveryTopics"><Link href="/genres">Browse genres</Link><Link href="/movies?genre=Science+Fiction">Science fiction</Link><Link href="/movies?genre=Drama">Drama</Link><Link href="/discover/for-you">For you</Link></div>
+    <div className="discoveryTopics"><Link href="/genres">Browse genres</Link><Link href="/movies?genre=Science+Fiction">Science fiction</Link><Link href="/movies?genre=Drama">Drama</Link>{books && <Link href="/discover/for-you">For you</Link>}</div>
     {personalized.length > 0 && <LocalRail title="Because of your taste" subtitle="Suggestions connected to films you rated highly or saved.">{personalized.map(({ movie, reason }) => <MovieCard key={movie.id} movie={movie} subtitle={`Because you enjoy ${reason}`} />)}</LocalRail>}
     {editorPicks.length > 0 && <LocalRail title="Editor's picks" subtitle="A focused selection from FRAMEWISE editors.">{editorPicks.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</LocalRail>}
     {trending.length > 0 && <LocalRail title="Trending in the community" subtitle="Films receiving the most member activity in the past 30 days.">{trending.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</LocalRail>}

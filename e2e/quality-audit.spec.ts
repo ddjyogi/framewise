@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { createFilm } from "./support/films";
 
 const testDb = () => new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
 const token = () => randomUUID().replaceAll("-", "").slice(0, 10);
@@ -48,10 +49,10 @@ test("M4.5: spoiler-marked editorial summaries never leak on homepage or article
 
 test("M4.5: film comparison data can be focused and scrolled by keyboard on narrow screens", async ({ page }) => {
   const db = testDb(), id = token();
-  const films = await Promise.all(["Alpha", "Beta"].map((name) => db.movie.create({ data: {
+  const films = await Promise.all(["Alpha", "Beta"].map((name) => createFilm(db, {
     slug: `m45-${name.toLowerCase()}-${id}`, title: `M45 ${name} ${id}`,
     releaseYear: 2025, director: "Test director", synopsis: "A film for accessible comparison testing.", genres: ["Drama"],
-  } })));
+  })));
   try {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto(`/compare?film=${films[0].slug}&film=${films[1].slug}`);
@@ -64,7 +65,7 @@ test("M4.5: film comparison data can be focused and scrolled by keyboard on narr
     expect(dims.full).toBeGreaterThan(dims.client);
     await expect(page.getByRole("table", { name: "Side-by-side film comparison" })).toBeVisible();
   } finally {
-    await db.movie.deleteMany({ where: { id: { in: films.map((movie) => movie.id) } } });
+    await db.work.deleteMany({ where: { id: { in: films.map((movie) => movie.id) } } });
     await db.$disconnect();
   }
 });

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { createFilm } from "./support/films";
 
 function account() {
   const id = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -30,7 +31,7 @@ async function createReview(page: Page, movieLabel: string, id: string) {
 test("rich editorial: author profile, safe media, preview, and published SEO", async ({ browser }) => {
   const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
   const author = account(), editor = account(), id = randomUUID().slice(0, 8);
-  const film = await db.movie.create({ data: { slug: `rich-film-${id}`, title: `Rich Film ${id}`, releaseYear: 2026, director: "Test Director", synopsis: "Test film.", genres: ["Drama"] } });
+  const film = await createFilm(db, { slug: `rich-film-${id}`, title: `Rich Film ${id}`, releaseYear: 2026, director: "Test Director", synopsis: "Test film.", genres: ["Drama"] });
   const authorContext = await browser.newContext(), editorContext = await browser.newContext();
   const authorPage = await authorContext.newPage(), editorPage = await editorContext.newPage();
   try {
@@ -43,7 +44,7 @@ test("rich editorial: author profile, safe media, preview, and published SEO", a
     await expect(authorPage.getByRole("status")).toContainText("profile updated");
     await createReview(authorPage, `${film.title} (2026)`, id);
     const studioPath = new URL(authorPage.url()).pathname;
-    const article = await db.editorialArticle.findFirstOrThrow({ where: { movieId: film.id } });
+    const article = await db.editorialArticle.findFirstOrThrow({ where: { workId: film.id } });
     expect((await authorPage.goto(`/reviews/${article.slug}`))?.status()).toBe(404);
     await authorPage.goto(studioPath);
     await authorPage.getByLabel("Media URL").fill("javascript:alert(1)");
@@ -102,8 +103,8 @@ test("rich editorial: author profile, safe media, preview, and published SEO", a
     await expect(authorPage).toHaveURL(new RegExp(`/authors/${author.handle}(?:[?]|$)`), { timeout: 30_000 });
     await expect(authorPage.getByText("A contributor who writes about cinema", { exact: false })).toBeVisible({ timeout: 15_000 });
   } finally {
-    await db.editorialArticle.deleteMany({ where: { movieId: film.id } });
-    await db.movie.delete({ where: { id: film.id } });
+    await db.editorialArticle.deleteMany({ where: { workId: film.id } });
+    await db.work.delete({ where: { id: film.id } });
     await db.user.deleteMany({ where: { email: { in: [author.email, editor.email] } } });
     await authorContext.close(); await editorContext.close(); await db.$disconnect();
   }
@@ -112,13 +113,13 @@ test("rich editorial: author profile, safe media, preview, and published SEO", a
 test("rich editorial: approved future publications can be rescheduled, never exposed early", async ({ page }) => {
   const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
   const admin = account(), id = randomUUID().slice(0, 8);
-  const movie = await db.movie.create({ data: { slug: `reschedule-film-${id}`, title: `Reschedule Film ${id}`, releaseYear: 2026, director: "Test Director", synopsis: "Schedule test.", genres: ["Drama"] } });
+  const movie = await createFilm(db, { slug: `reschedule-film-${id}`, title: `Reschedule Film ${id}`, releaseYear: 2026, director: "Test Director", synopsis: "Schedule test.", genres: ["Drama"] });
   try {
     await signup(page, admin);
     await db.user.update({ where: { email: admin.email }, data: { role: "ADMIN" } });
     await createReview(page, `${movie.title} (2026)`, id);
     const path = new URL(page.url()).pathname;
-    const article = await db.editorialArticle.findFirstOrThrow({ where: { movieId: movie.id } });
+    const article = await db.editorialArticle.findFirstOrThrow({ where: { workId: movie.id } });
     await page.getByRole("button", { name: "Submit for editorial review" }).click();
     await expect(page.getByRole("status")).toContainText("Editorial status updated");
     await page.getByLabel("Override explanation").fill("Administrative override for isolated automated rescheduling.");
@@ -145,8 +146,8 @@ test("rich editorial: approved future publications can be rescheduled, never exp
     await page.goto(path);
     await expect(page.getByText(/Scheduled for/)).toBeVisible();
   } finally {
-    await db.editorialArticle.deleteMany({ where: { movieId: movie.id } });
-    await db.movie.delete({ where: { id: movie.id } });
+    await db.editorialArticle.deleteMany({ where: { workId: movie.id } });
+    await db.work.delete({ where: { id: movie.id } });
     await db.user.deleteMany({ where: { email: admin.email } });
     await db.$disconnect();
   }

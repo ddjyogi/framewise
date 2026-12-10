@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient, type EditorialType, type EditorialStatus } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { createFilm } from "./support/films";
 
 function suffix() { return randomUUID().replaceAll("-", "").slice(0, 10); }
 function testDb() { return new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } }); }
@@ -10,7 +11,7 @@ function publication(status: EditorialStatus, daysFromNow = -1) {
 
 async function seedArticle(db: PrismaClient, data: {
   token: string; name: string; authorId: string; type?: EditorialType;
-  status?: EditorialStatus; movieId?: string; daysFromNow?: number; containsSpoilers?: boolean;
+  status?: EditorialStatus; workId?: string; daysFromNow?: number; containsSpoilers?: boolean;
 }) {
   const type = data.type ?? "REVIEW", status = data.status ?? "PUBLISHED";
   return db.editorialArticle.create({ data: {
@@ -19,7 +20,7 @@ async function seedArticle(db: PrismaClient, data: {
     excerpt: `An original FRAMEWISE ${data.name} synopsis about cinema and film criticism.`,
     body: `In-depth editorial coverage of cinema. ${"The performances and visual storytelling merit careful attention. ".repeat(5)}`,
     authorId: data.authorId, type, status,
-    movieId: type === "REVIEW" ? data.movieId : null,
+    workId: type === "REVIEW" ? data.workId : null,
     score: type === "REVIEW" ? 8 : null,
     publishAt: publication(status, data.daysFromNow),
     containsSpoilers: data.containsSpoilers ?? false,
@@ -30,9 +31,9 @@ test("M4.3 editorial search, category and author filters expose only live publis
   const db = testDb(), token = suffix();
   const writer = await db.user.create({ data: { email: `m43_writer_${token}@example.invalid`, handle: `m43_writer_${token}`, passwordHash: "not-used", role: "CONTRIBUTOR", displayName: `M43 Critic ${token}` } });
   const hiddenWriter = await db.user.create({ data: { email: `m43_private_${token}@example.invalid`, handle: `m43_private_${token}`, passwordHash: "not-used", role: "CONTRIBUTOR" } });
-  const movie = await db.movie.create({ data: { slug: `m43-movie-${token}`, title: `M43 Movie ${token}`, releaseYear: 2026, director: "Test Director", synopsis: "Movie fixture for public editorial discovery.", genres: ["Drama"] } });
+  const movie = await createFilm(db, { slug: `m43-movie-${token}`, title: `M43 Movie ${token}`, releaseYear: 2026, director: "Test Director", synopsis: "Movie fixture for public editorial discovery.", genres: ["Drama"] });
   try {
-    const review = await seedArticle(db, { token, name: "Published Review", authorId: writer.id, movieId: movie.id });
+    const review = await seedArticle(db, { token, name: "Published Review", authorId: writer.id, workId: movie.id });
     const feature = await seedArticle(db, { token, name: "Published Feature", authorId: writer.id, type: "FEATURE", containsSpoilers: true });
     const future = await seedArticle(db, { token, name: "Future Story", authorId: hiddenWriter.id, type: "FEATURE", daysFromNow: 10 });
     const draft = await seedArticle(db, { token, name: "Private Draft", authorId: hiddenWriter.id, type: "FEATURE", status: "DRAFT" });
@@ -61,7 +62,7 @@ test("M4.3 editorial search, category and author filters expose only live publis
     expect((await page.goto(`/reviews/${future.slug}`))?.status()).toBe(404);
   } finally {
     await db.editorialArticle.deleteMany({ where: { authorId: { in: [writer.id, hiddenWriter.id] } } });
-    await db.movie.delete({ where: { id: movie.id } });
+    await db.work.delete({ where: { id: movie.id } });
     await db.user.deleteMany({ where: { id: { in: [writer.id, hiddenWriter.id] } } });
     await db.$disconnect();
   }
@@ -70,14 +71,14 @@ test("M4.3 editorial search, category and author filters expose only live publis
 test("M4.3 editorial pagination and related reading preserve public publication boundary", async ({ page }) => {
   const db = testDb(), token = suffix();
   const author = await db.user.create({ data: { email: `m43_many_${token}@example.invalid`, handle: `m43_many_${token}`, passwordHash: "not-used", role: "EDITOR" } });
-  const movie = await db.movie.create({ data: { slug: `m43-many-${token}`, title: `M43 Shared Movie ${token}`, releaseYear: 2026, director: "Test Director", synopsis: "Movie fixture for a paginated editorial test.", genres: ["Mystery"] } });
+  const movie = await createFilm(db, { slug: `m43-many-${token}`, title: `M43 Shared Movie ${token}`, releaseYear: 2026, director: "Test Director", synopsis: "Movie fixture for a paginated editorial test.", genres: ["Mystery"] });
   try {
     const stories = [];
     for (let i = 1; i <= 14; i++) {
-      stories.push(await seedArticle(db, { token, name: `Series ${i.toString().padStart(2, "0")}`, authorId: author.id, movieId: movie.id, daysFromNow: -i }));
+      stories.push(await seedArticle(db, { token, name: `Series ${i.toString().padStart(2, "0")}`, authorId: author.id, workId: movie.id, daysFromNow: -i }));
     }
-    const scheduled = await seedArticle(db, { token, name: "Scheduled Extra", authorId: author.id, movieId: movie.id, daysFromNow: 12 });
-    const draft = await seedArticle(db, { token, name: "Hidden Extra", authorId: author.id, movieId: movie.id, status: "DRAFT" });
+    const scheduled = await seedArticle(db, { token, name: "Scheduled Extra", authorId: author.id, workId: movie.id, daysFromNow: 12 });
+    const draft = await seedArticle(db, { token, name: "Hidden Extra", authorId: author.id, workId: movie.id, status: "DRAFT" });
     await page.goto(`/reviews?q=${token}`);
     await expect(page.getByRole("status")).toContainText("14 published articles · Page 1 of 2");
     await expect(page.getByRole("link", { name: stories[0].title })).toBeVisible();
@@ -95,7 +96,7 @@ test("M4.3 editorial pagination and related reading preserve public publication 
     await expect(page.getByText("1 min read", { exact: false })).toBeVisible();
   } finally {
     await db.editorialArticle.deleteMany({ where: { authorId: author.id } });
-    await db.movie.delete({ where: { id: movie.id } });
+    await db.work.delete({ where: { id: movie.id } });
     await db.user.delete({ where: { id: author.id } });
     await db.$disconnect();
   }

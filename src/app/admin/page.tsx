@@ -2,8 +2,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { filmWhere } from "@/lib/film";
 import { currentUser } from "@/lib/auth";
 import { hasAdminHome } from "@/lib/site-nav";
+import { booksEnabled } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin home | FRAMEWISE" };
@@ -12,24 +14,25 @@ export const metadata: Metadata = { title: "Admin home | FRAMEWISE" };
 export default async function AdminHome() {
   const user = await currentUser();
   if (!user || !hasAdminHome(user.role)) notFound();
+  const booksOn = booksEnabled();
   const [filmReports, bookReports, inReview, approved, films, books, picks] = await Promise.all([
     db.reviewReport.count({ where: { status: "OPEN" } }),
-    db.bookReviewReport.count({ where: { status: "OPEN" } }),
+    booksOn ? db.bookReviewReport.count({ where: { status: "OPEN" } }) : 0,
     db.editorialArticle.count({ where: { status: "IN_REVIEW" } }),
     db.editorialArticle.count({ where: { status: "APPROVED" } }),
-    db.movie.count(),
-    db.book.count(),
-    db.movie.count({ where: { editorPick: true } }),
+    db.work.count({ where: filmWhere() }),
+    booksOn ? db.book.count() : 0,
+    db.work.count({ where: filmWhere({ editorPick: true }) }),
   ]);
   const queues = [
     { href: "/admin/moderation", label: "Film review reports", value: filmReports },
-    { href: "/admin/books#book-reports", label: "Book review reports", value: bookReports },
+    ...(booksOn ? [{ href: "/admin/books#book-reports", label: "Book review reports", value: bookReports }] : []),
     { href: "/studio", label: "Articles awaiting review", value: inReview },
     { href: "/studio", label: "Approved, not yet published", value: approved },
   ];
   const catalogue = [
     { href: "/admin/catalog", label: "Films in catalogue", value: films, action: "Import films" },
-    { href: "/admin/books", label: "Books in catalogue", value: books, action: "Manage books" },
+    ...(booksOn ? [{ href: "/admin/books", label: "Books in catalogue", value: books, action: "Manage books" }] : []),
     { href: "/admin/curation", label: "Editor's picks", value: picks, action: "Edit picks" },
   ];
   return (

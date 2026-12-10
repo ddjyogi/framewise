@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { publishedEditorialWhere } from "@/lib/editorial";
 import { MovieCard } from "@/components/movie-card";
 import { publicEditorialExcerpt } from "@/lib/editorial-discovery";
+import { booksEnabled, searchPath } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +22,17 @@ function uniqueMovieHighlights<T extends { id: string }>(movies: readonly T[], e
 }
 
 export default async function Home() {
+  const books = booksEnabled();
+  const search = searchPath(books);
   const [local, latestBooks, editorial] = await Promise.all([
     discoverLocal(),
-    db.book.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 4,
-      select: { id: true, slug: true, title: true, authorNames: true },
-    }),
+    books
+      ? db.book.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 4,
+          select: { id: true, slug: true, title: true, authorNames: true },
+        })
+      : Promise.resolve([]),
     db.editorialArticle.findMany({
       where: publishedEditorialWhere(),
       orderBy: { publishAt: "desc" },
@@ -70,7 +75,7 @@ export default async function Home() {
       <div className="container">
         <nav className="homePathways" aria-label="Explore FRAMEWISE">
           <Link href="/movies"><span>Films</span><strong>Browse the catalogue</strong></Link>
-          <Link href="/discover/stories"><span>Search</span><strong>Find a story</strong></Link>
+          <Link href={search}><span>Search</span><strong>Find a story</strong></Link>
           <Link href="/reviews"><span>Reviews</span><strong>Read closer</strong></Link>
           {latestBooks.length > 0 && <Link href="/books"><span>Books</span><strong>Find your next read</strong></Link>}
         </nav>
@@ -138,11 +143,13 @@ export default async function Home() {
             <div className="eyebrow">Go beyond the familiar</div>
             <h2>Explore stories across formats and borders.</h2>
             <p className="muted">
-              Search films and books together, or travel through cinema by language, country, and genre.
+              {books
+                ? "Search films and books together, or travel through cinema by language, country, and genre."
+                : "Search the film catalogue, or travel through cinema by language, country, and genre."}
             </p>
           </div>
           <div className="row">
-            <Link className="button" href="/discover/stories">Search all stories</Link>
+            <Link className="button" href={search}>{books ? "Search all stories" : "Search films"}</Link>
             <Link className="secondaryButton button" href="/discover/world">World cinema</Link>
           </div>
         </section>

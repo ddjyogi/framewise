@@ -24,20 +24,21 @@ if ($existing) {
 
 & docker compose up -d
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose failed.' }
-$exists = & docker compose exec -T db psql -U framewise -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='framewise_test';"
-if ($LASTEXITCODE -ne 0) { throw 'Could not inspect local PostgreSQL databases.' }
-if (($exists | Out-String).Trim() -ne '1') {
-    & docker compose exec -T db psql -U framewise -d postgres -c 'CREATE DATABASE framewise_test;'
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create framewise_test database.' }
-}
+# framewise_test is disposable: rebuild it from the real migration history every time, so the
+# test database has exactly what staging/production get (including the rating/review triggers,
+# which `prisma db push` would not create). Only the literal name framewise_test is ever dropped.
+& docker compose exec -T db psql -U framewise -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS framewise_test WITH (FORCE);'
+if ($LASTEXITCODE -ne 0) { throw 'Could not drop the old framewise_test database.' }
+& docker compose exec -T db psql -U framewise -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE framewise_test;'
+if ($LASTEXITCODE -ne 0) { throw 'Could not create framewise_test database.' }
 
 $oldDatabaseUrl = $env:DATABASE_URL
 try {
     $env:DATABASE_URL = $testUrl
     & .\node_modules\.bin\prisma.cmd generate
     if ($LASTEXITCODE -ne 0) { throw 'Prisma Client generation failed.' }
-    & .\node_modules\.bin\prisma.cmd db push
-    if ($LASTEXITCODE -ne 0) { throw 'Prisma schema synchronization to TEST database failed.' }
+    & .\node_modules\.bin\prisma.cmd migrate deploy
+    if ($LASTEXITCODE -ne 0) { throw 'Applying migrations to the TEST database failed.' }
     & .\node_modules\.bin\tsx.cmd .\scripts\reset-e2e-security.ts
     if ($LASTEXITCODE -ne 0) { throw 'Test-only security reset failed.' }
     & npm run db:seed

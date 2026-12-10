@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { filmCreateInput, filmDetailsData, filmInclude, filmUpdateInput, filmWhere, toFilm, workDataFromFilm } from "@/lib/film";
 import { consumeRateLimit, enforceUserWriteLimit } from "@/lib/rate-limit";
 import { getTmdbMovieDetails } from "@/lib/tmdb";
 import { movieMetadata, slugForImportedMovie } from "@/lib/tmdb-normalize";
@@ -26,24 +27,31 @@ export async function importTmdbMovie(form: FormData) {
     const metadata = movieMetadata(source);
     if (mode === "LINK") {
       // Explicit admin selection, never automatic title matching.
-      const local = await db.movie.findUnique({ where: { id: linkId as string } });
+      const found = await db.work.findFirst({ where: filmWhere({ id: linkId as string }), include: filmInclude });
+      const local = found ? toFilm(found) : null;
       if (!local || local.tmdbId !== null || local.title.toLowerCase() !== metadata.title.toLowerCase() || local.releaseYear !== metadata.releaseYear) {
         outcome = { slug: "", notice: "link-mismatch" };
       } else {
-        const linked = await db.movie.updateMany({
-          where: { id: local.id, tmdbId: null },
-          data: { tmdbId: id, ...metadata },
+        // Claim the TMDB id only if the film is still unlinked, then refresh its shared fields.
+        const linked = await db.$transaction(async (tx) => {
+          const claimed = await tx.filmDetails.updateMany({
+            where: { workId: local.id, tmdbId: null },
+            data: { tmdbId: id, ...filmDetailsData(metadata) },
+          });
+          if (claimed.count === 1) await tx.work.update({ where: { id: local.id }, data: workDataFromFilm(metadata) });
+          return claimed.count;
         });
-        outcome = linked.count === 1 ? { slug: local.slug, notice: "metadata-imported" } : { slug: "", notice: "conflict" };
+        outcome = linked === 1 ? { slug: local.slug, notice: "metadata-imported" } : { slug: "", notice: "conflict" };
       }
     } else {
-      const existing = await db.movie.findUnique({ where: { tmdbId: id }, select: { slug: true } });
-      const movie = await db.movie.upsert({
-        where: { tmdbId: id },
-        create: { ...metadata, tmdbId: id, slug: slugForImportedMovie(metadata.title, metadata.releaseYear, id) },
-        update: metadata,
-        select: { slug: true },
-      });
+      // tmdbId is unique, so a concurrent duplicate import fails with P2002 (reported as a conflict).
+      const existing = await db.filmDetails.findUnique({ where: { tmdbId: id }, select: { workId: true } });
+      const movie = existing
+        ? await db.work.update({ where: { id: existing.workId }, data: filmUpdateInput(metadata), select: { slug: true } })
+        : await db.work.create({
+            data: filmCreateInput(slugForImportedMovie(metadata.title, metadata.releaseYear, id), { ...metadata, tmdbId: id }),
+            select: { slug: true },
+          });
       outcome = { slug: movie.slug, notice: existing ? "metadata-updated" : "metadata-imported" };
     }
   } catch (error) {

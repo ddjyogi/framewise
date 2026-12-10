@@ -32,7 +32,8 @@ export default defineConfig({
   },
   webServer: {
     command: "node node_modules/next/dist/bin/next dev -p 3103",
-    env: { DATABASE_URL: testDbUrl, FRAMEWISE_E2E: "1" },
+    // Books are off by default until Phase 2; tests keep the existing book features covered.
+    env: { DATABASE_URL: testDbUrl, FRAMEWISE_E2E: "1", FRAMEWISE_BOOKS_ENABLED: "1" },
     url: "http://127.0.0.1:3103",
     timeout: 120_000,
     reuseExistingServer: false,

@@ -10,6 +10,7 @@ import { loginSchema, signupSchema, parseScore, reviewSchema } from "@/lib/valid
 import { consumeRateLimit, clearRateLimit, enforceUserWriteLimit, trustedClientIp } from "@/lib/rate-limit";
 import { parseEditorialProfile } from "@/lib/editorial-profile";
 import { memberNote } from "@/lib/member-filters";
+import { filmWhere } from "@/lib/film";
 import { canInteractWithReview, parseReviewReport, reviewFeedbackDestination } from "@/lib/review-feedback";
 
 export async function signup(form: FormData) {
@@ -58,7 +59,7 @@ export async function logoutAllDevices() {
 }
 
 async function movieOr404(movieId: string) {
-  const movie = await db.movie.findUnique({ where: { id: movieId }, select: { id: true, slug: true } });
+  const movie = await db.work.findFirst({ where: filmWhere({ id: movieId }), select: { id: true, slug: true } });
   if (!movie) notFound();
   return movie;
 }
@@ -71,8 +72,8 @@ export async function rateMovie(movieId: string, form: FormData) {
   try { score = parseScore(form.get("score")); }
   catch { redirect(`/movies/${movie.slug}?notice=invalid-rating`); }
   await db.rating.upsert({
-    where: { userId_movieId: { userId: user.id, movieId } },
-    create: { userId: user.id, movieId, score },
+    where: { userId_workId: { userId: user.id, workId: movieId } },
+    create: { userId: user.id, workId: movieId, score },
     update: { score },
   });
   revalidatePath("/movies");
@@ -92,8 +93,8 @@ export async function saveReview(movieId: string, form: FormData) {
   if (!parsed.success) redirect(`/movies/${movie.slug}?notice=invalid-review`);
   // Deliberately omit `status` from updates: authors cannot undo a moderator hide.
   await db.review.upsert({
-    where: { userId_movieId: { userId: user.id, movieId } },
-    create: { userId: user.id, movieId, ...parsed.data },
+    where: { userId_workId: { userId: user.id, workId: movieId } },
+    create: { userId: user.id, workId: movieId, ...parsed.data },
     update: { ...parsed.data },
   });
   revalidatePath("/movies");
@@ -115,9 +116,9 @@ export async function setWatchlist(movieId: string, desired: "ADD" | "REMOVE", r
   if (returnTo !== "MOVIE" && returnTo !== "WATCHLIST") throw new Error("Invalid return destination");
   const movie = await movieOr404(movieId);
   if (desired === "ADD") {
-    await db.watchlistEntry.createMany({ data: [{ userId: user.id, movieId }], skipDuplicates: true });
+    await db.libraryEntry.createMany({ data: [{ userId: user.id, workId: movieId }], skipDuplicates: true });
   } else {
-    await db.watchlistEntry.deleteMany({ where: { userId: user.id, movieId } });
+    await db.libraryEntry.deleteMany({ where: { userId: user.id, workId: movieId } });
   }
   revalidatePath("/watchlist");
   revalidatePath(`/movies/${movie.slug}`);
@@ -138,10 +139,10 @@ export async function moderateReview(reviewId: string, form: FormData) {
   const movieSlug = await db.$transaction(async (tx) => {
     const updated = await tx.review.update({
       where: { id: reviewId }, data: { status: action === "HIDE" ? "HIDDEN" : "VISIBLE" },
-      select: { movie: { select: { slug: true } } },
+      select: { work: { select: { slug: true } } },
     });
     await tx.moderationAction.create({ data: { reviewId, moderatorId: user.id, action, reason } });
-    return updated.movie.slug;
+    return updated.work.slug;
   });
   revalidatePath("/admin/moderation");
   revalidatePath("/movies");
@@ -170,17 +171,18 @@ export async function saveMemberProfile(form: FormData) {
   redirect("/me/profile?notice=saved");
 }
 
-export async function setWatchlistState(movieId: string, desired: "WANT_TO_WATCH" | "WATCHED") {
+/** Films use two library states: WANT ("Want to watch") and DONE ("Watched"). */
+export async function setWatchlistState(movieId: string, desired: "WANT" | "DONE") {
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
-  if (desired !== "WANT_TO_WATCH" && desired !== "WATCHED") throw new Error("Invalid state");
-  // Do not create a save, do not update watchedAt on duplicate submissions.
-  const updated = await db.watchlistEntry.updateMany({
-    where: { userId: user.id, movieId, state: { not: desired } },
-    data: { state: desired, watchedAt: desired === "WATCHED" ? new Date() : null },
+  if (desired !== "WANT" && desired !== "DONE") throw new Error("Invalid state");
+  // Do not create a save, do not update finishedAt on duplicate submissions.
+  const updated = await db.libraryEntry.updateMany({
+    where: { userId: user.id, workId: movieId, state: { not: desired } },
+    data: { state: desired, finishedAt: desired === "DONE" ? new Date() : null },
   });
   if (updated.count === 0) {
-    const exists = await db.watchlistEntry.count({ where: { userId: user.id, movieId } });
+    const exists = await db.libraryEntry.count({ where: { userId: user.id, workId: movieId } });
     if (exists === 0) redirect("/watchlist?notice=missing");
   }
   revalidatePath("/watchlist");
@@ -195,8 +197,8 @@ export async function saveWatchlistNote(movieId: string, form: FormData) {
   const parsed = memberNote(form.get("note"));
   if (!parsed.valid) redirect("/watchlist?notice=invalid-note");
   // updateMany protects ownership and never creates a save from an arbitrary ID.
-  const updated = await db.watchlistEntry.updateMany({
-    where: { userId: user.id, movieId }, data: { note: parsed.note },
+  const updated = await db.libraryEntry.updateMany({
+    where: { userId: user.id, workId: movieId }, data: { note: parsed.note },
   });
   revalidatePath("/watchlist");
   redirect(`/watchlist?notice=${updated.count ? "note-saved" : "missing"}`);
@@ -209,7 +211,7 @@ export async function setReviewHelpful(reviewId: string, desired: "ADD" | "REMOV
   await enforceUserWriteLimit(user.id);
   if ((desired !== "ADD" && desired !== "REMOVE") || (origin !== "MOVIE" && origin !== "MEMBER")) throw new Error("Invalid review feedback operation");
   const review = await db.review.findUnique({
-    where: { id: reviewId }, select: { id: true, userId: true, status: true, movie: { select: { slug: true } }, user: { select: { handle: true } } },
+    where: { id: reviewId }, select: { id: true, userId: true, status: true, work: { select: { slug: true } }, user: { select: { handle: true } } },
   });
   if (!review) notFound();
   if (!canInteractWithReview(user.id, review.userId, review.status)) throw new Error("Review feedback is not allowed");
@@ -218,9 +220,9 @@ export async function setReviewHelpful(reviewId: string, desired: "ADD" | "REMOV
   } else {
     await db.reviewHelpfulVote.deleteMany({ where: { reviewId, userId: user.id } });
   }
-  revalidatePath(`/movies/${review.movie.slug}`);
+  revalidatePath(`/movies/${review.work.slug}`);
   revalidatePath(`/members/${review.user.handle}`);
-  redirect(reviewFeedbackDestination(origin, review.movie.slug, review.user.handle, desired === "ADD" ? "helpful-added" : "helpful-removed"));
+  redirect(reviewFeedbackDestination(origin, review.work.slug, review.user.handle, desired === "ADD" ? "helpful-added" : "helpful-removed"));
 }
 
 export async function submitReviewReport(reviewId: string, origin: "MOVIE" | "MEMBER", form: FormData) {
@@ -228,21 +230,21 @@ export async function submitReviewReport(reviewId: string, origin: "MOVIE" | "ME
   await enforceUserWriteLimit(user.id);
   if (origin !== "MOVIE" && origin !== "MEMBER") throw new Error("Invalid report origin");
   const review = await db.review.findUnique({
-    where: { id: reviewId }, select: { id: true, userId: true, status: true, movie: { select: { slug: true } }, user: { select: { handle: true } } },
+    where: { id: reviewId }, select: { id: true, userId: true, status: true, work: { select: { slug: true } }, user: { select: { handle: true } } },
   });
   if (!review) notFound();
   if (!canInteractWithReview(user.id, review.userId, review.status)) throw new Error("Review reporting is not allowed");
   const parsed = parseReviewReport(form.get("reason"), form.get("details"));
   if (!parsed.valid) {
-    redirect(reviewFeedbackDestination(origin, review.movie.slug, review.user.handle, "invalid-report"));
+    redirect(reviewFeedbackDestination(origin, review.work.slug, review.user.handle, "invalid-report"));
   }
   // Unique index prevents repeated reports by the same member. The author's identity
   // and reporter details are never exposed in public feedback counts.
   await db.reviewReport.createMany({ data: [{ reviewId, reporterId: user.id, reason: parsed.reason, details: parsed.details }], skipDuplicates: true });
   revalidatePath("/admin/moderation");
-  revalidatePath(`/movies/${review.movie.slug}`);
+  revalidatePath(`/movies/${review.work.slug}`);
   revalidatePath(`/members/${review.user.handle}`);
-  redirect(reviewFeedbackDestination(origin, review.movie.slug, review.user.handle, "report-sent"));
+  redirect(reviewFeedbackDestination(origin, review.work.slug, review.user.handle, "report-sent"));
 }
 
 export async function decideReviewReport(reportId: string, decision: "RESOLVE" | "DISMISS", form: FormData) {

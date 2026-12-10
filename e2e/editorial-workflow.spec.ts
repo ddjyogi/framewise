@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { createFilm } from "./support/films";
 
 function account() {
   const id = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -31,7 +32,7 @@ test("editorial: contributor submits, editor requests changes, approves, publish
   const author = account(), editor = account();
   const id = randomUUID().slice(0, 8);
   const title = `Editorial Film ${id}`;
-  const movie = await db.movie.create({ data: { slug: `editorial-film-${id}`, title, releaseYear: 2026, director: "Test Director", synopsis: "A standalone test movie.", genres: ["Drama"] } });
+  const movie = await createFilm(db, { slug: `editorial-film-${id}`, title, releaseYear: 2026, director: "Test Director", synopsis: "A standalone test movie.", genres: ["Drama"] });
   const authorContext = await browser.newContext(), editorContext = await browser.newContext();
   const authorPage = await authorContext.newPage(), editorPage = await editorContext.newPage();
   try {
@@ -71,7 +72,7 @@ test("editorial: contributor submits, editor requests changes, approves, publish
     await authorPage.goto(`/movies/${movie.slug}`);
     await expect(authorPage.getByText("FRAMEWISE editorial · 1 published critic scores")).toBeVisible();
     await expect(authorPage.getByText("FRAMEWISE community · 0 eligible ratings")).toBeVisible();
-    const existingMovieId = (await db.movie.findUniqueOrThrow({ where: { id: movie.id } })).id;
+    const existingMovieId = (await db.work.findUniqueOrThrow({ where: { id: movie.id } })).id;
     expect(existingMovieId).toBe(movie.id);
     await editorPage.goto(articleUrl);
     await editorPage.getByRole("button", { name: "Archive publication" }).click();
@@ -80,8 +81,8 @@ test("editorial: contributor submits, editor requests changes, approves, publish
     expect(await db.editorialEvent.count({ where: { articleId: article.id } })).toBeGreaterThanOrEqual(7);
     expect(await db.editorialRevision.count({ where: { articleId: article.id } })).toBe(2);
   } finally {
-    await db.editorialArticle.deleteMany({ where: { movieId: movie.id } });
-    await db.movie.delete({ where: { id: movie.id } });
+    await db.editorialArticle.deleteMany({ where: { workId: movie.id } });
+    await db.work.delete({ where: { id: movie.id } });
     await db.user.deleteMany({ where: { email: { in: [author.email, editor.email] } } });
     await authorContext.close(); await editorContext.close(); await db.$disconnect();
   }
@@ -91,14 +92,14 @@ test("editorial: scheduled article stays private and member cannot enter Studio"
   const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
   const admin = account();
   const id = randomUUID().slice(0, 8);
-  const movie = await db.movie.create({ data: { slug: `scheduled-film-${id}`, title: `Scheduled Film ${id}`, releaseYear: 2025, director: "Test Director", synopsis: "Schedule test film.", genres: ["Drama"] } });
+  const movie = await createFilm(db, { slug: `scheduled-film-${id}`, title: `Scheduled Film ${id}`, releaseYear: 2025, director: "Test Director", synopsis: "Schedule test film.", genres: ["Drama"] });
   try {
     await signup(page, admin);
     expect((await page.goto("/studio"))?.status()).toBe(404);
     await db.user.update({ where: { email: admin.email }, data: { role: "ADMIN" } });
     await enterArticle(page, `${movie.title} (2025)`, id);
     const path = new URL(page.url()).pathname;
-    const article = await db.editorialArticle.findFirstOrThrow({ where: { movieId: movie.id } });
+    const article = await db.editorialArticle.findFirstOrThrow({ where: { workId: movie.id } });
     await page.getByRole("button", { name: "Submit for editorial review" }).click();
     await expect(page.getByText("Editorial status updated.")).toBeVisible();
     await page.getByLabel("Override explanation").fill("Administrative bootstrap override for an isolated test article.");
@@ -114,8 +115,8 @@ test("editorial: scheduled article stays private and member cannot enter Studio"
     await page.goto(path);
     await expect(page.getByText(/Scheduled for/)).toBeVisible();
   } finally {
-    await db.editorialArticle.deleteMany({ where: { movieId: movie.id } });
-    await db.movie.delete({ where: { id: movie.id } });
+    await db.editorialArticle.deleteMany({ where: { workId: movie.id } });
+    await db.work.delete({ where: { id: movie.id } });
     await db.user.deleteMany({ where: { email: admin.email } });
     await db.$disconnect();
   }

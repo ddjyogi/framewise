@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { parseFilmSelection, type ComparisonQuery } from "@/lib/compare";
-import { communityScore } from "@/lib/movie-score";
+import { filmInclude, filmWhere, storedScore, toFilm } from "@/lib/film";
 import { editorialScore, publishedEditorialWhere } from "@/lib/editorial";
 import { MoviePoster } from "@/components/movie-poster";
 
@@ -14,23 +14,20 @@ export const metadata = {
 
 export default async function CompareFilms({ searchParams }: { searchParams: Promise<ComparisonQuery> }) {
   const selection = parseFilmSelection(await searchParams);
-  const movies = selection.ready ? await db.movie.findMany({
-    where: { slug: { in: selection.slugs } },
-    include: {
-      ratings: { select: { userId: true, score: true } },
-      reviews: { select: { userId: true, status: true } },
-    },
-  }) : [];
+  const movies = selection.ready ? (await db.work.findMany({
+    where: filmWhere({ slug: { in: selection.slugs } }),
+    include: filmInclude,
+  })).map(toFilm) : [];
   const order = new Map(selection.slugs.map((slug, i) => [slug, i]));
   movies.sort((a, b) => (order.get(a.slug) ?? 99) - (order.get(b.slug) ?? 99));
   const published = movies.length ? await db.editorialArticle.findMany({
-    where: { ...publishedEditorialWhere(), movieId: { in: movies.map((movie) => movie.id) }, type: "REVIEW" },
-    select: { movieId: true, score: true },
+    where: { ...publishedEditorialWhere(), workId: { in: movies.map((movie) => movie.id) }, type: "REVIEW" },
+    select: { workId: true, score: true },
   }) : [];
   const data = movies.map((movie) => ({
     movie,
-    community: communityScore(movie.ratings, movie.reviews),
-    editorial: editorialScore(published.filter((review) => review.movieId === movie.id).map((review) => review.score)),
+    community: storedScore(movie),
+    editorial: editorialScore(published.filter((review) => review.workId === movie.id).map((review) => review.score)),
   }));
 
   return <div className="container">

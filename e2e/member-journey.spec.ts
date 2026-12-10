@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { createFilm } from "./support/films";
 
 const originalReview = "An exceptionally thoughtful film about language, grief, and difficult choices.";
 const editedReview = "On a second viewing I found the performances even more affecting and nuanced.";
@@ -20,16 +21,14 @@ function newAccount() {
 
 async function createTestMovie(prisma: PrismaClient) {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
-  const movie = await prisma.movie.create({
-    data: {
+  const movie = await createFilm(prisma, {
       slug: `e2e-film-${suffix}`,
       title: `E2E Film ${suffix}`,
       synopsis: "An isolated movie created only in the dedicated browser-test database.",
       director: "FRAMEWISE Tests",
       genres: ["Drama"],
       releaseYear: 2026,
-    },
-  });
+    });
   return { path: `/movies/${movie.slug}`, title: movie.title };
 }
 

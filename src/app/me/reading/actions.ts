@@ -6,8 +6,10 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { enforceUserWriteLimit } from "@/lib/rate-limit";
 import { parseAnnualGoal, parseExcludedGenres, parseRecommendationMode } from "@/lib/reading-goal-controls";
+import { requireBooks } from "@/lib/features-server";
 
 export async function saveAnnualReadingGoal(form: FormData) {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   const parsed = parseAnnualGoal(form.get("target"));
@@ -27,6 +29,7 @@ export async function saveAnnualReadingGoal(form: FormData) {
 }
 
 export async function saveBookRecommendationSettings(form: FormData) {
+  requireBooks();
   const user = await requireUser();
   await enforceUserWriteLimit(user.id);
   const mode = parseRecommendationMode(form.get("mode"));

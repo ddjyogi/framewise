@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { filmWhere } from "@/lib/film";
+import { booksEnabled } from "@/lib/features";
 import { publishedEditorialWhere } from "@/lib/editorial";
 import { indexingOrigin, safePublicPath } from "@/lib/launch-seo";
 
@@ -11,17 +13,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const visible = publishedEditorialWhere(now);
   const [movies, books, articles, authors] = await Promise.all([
-    db.movie.findMany({ select: { slug: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 10000 }),
-    db.book.findMany({ select: { slug: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 10000 }),
+    db.work.findMany({ where: filmWhere(), select: { slug: true, updatedAt: true }, orderBy: { createdAt: "desc" }, take: 10000 }),
+    booksEnabled() ? db.book.findMany({ select: { slug: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 10000 }) : Promise.resolve([]),
     db.editorialArticle.findMany({ where: visible, select: { slug: true, updatedAt: true }, orderBy: { publishAt: "desc" }, take: 10000 }),
     db.user.findMany({ where: { authoredArticles: { some: visible } }, select: { handle: true }, orderBy: { handle: "asc" }, take: 5000 }),
   ]);
-  const pages: MetadataRoute.Sitemap = ["/", "/movies", "/books", "/books/community", "/discover", "/discover/world", "/genres", "/reviews", "/authors", "/about"].map((path) => ({
+  const bookPages = booksEnabled() ? ["/books", "/books/community"] : [];
+  const pages: MetadataRoute.Sitemap = ["/", "/movies", ...bookPages, "/discover", "/discover/world", "/genres", "/reviews", "/authors", "/about"].map((path) => ({
     url: `${origin}${path}`, changeFrequency: "weekly" as const, priority: path === "/" ? 1 : 0.6,
   }));
   for (const movie of movies) {
     const path = safePublicPath("movie", movie.slug);
-    if (path) pages.push({ url: origin + path, lastModified: movie.createdAt, changeFrequency: "monthly", priority: 0.7 });
+    if (path) pages.push({ url: origin + path, lastModified: movie.updatedAt, changeFrequency: "monthly", priority: 0.7 });
   }
   for (const book of books) {
     const path = safePublicPath("book", book.slug);

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
+import { createFilm } from "./support/films";
 
 const id = () => randomUUID().replaceAll("-", "").slice(0, 12);
 const account = () => { const token = id(); return { email: `m56_${token}@example.invalid`, handle: `m56_${token}`, password: `Framewise-Test-${token}!` }; };
@@ -19,8 +20,8 @@ async function book(db: PrismaClient, title: string, genres: string[]) {
     summary: "A catalogue story for isolated cross-media filter and privacy checks.", genres } });
 }
 async function movie(db: PrismaClient, title: string, genres: string[]) {
-  return db.movie.create({ data: { slug: `m56-film-${id()}`, title, synopsis: "A catalogue film used for isolated recommendation tests.",
-    director: "M5.6 Director", releaseYear: 2025, genres } });
+  return createFilm(db, { slug: `m56-film-${id()}`, title, synopsis: "A catalogue film used for isolated recommendation tests.",
+    director: "M5.6 Director", releaseYear: 2025, genres });
 }
 async function axeCheck(page: Page, path: string) {
   const response = await page.goto(path);
@@ -68,7 +69,7 @@ test("M5.6: public genre/sort filters and shared pagination keep exact results w
     await expect(page.getByRole("region", { name: "Book search results" }).locator("article")).toHaveCount(12);
   } finally {
     await db.book.deleteMany({ where: { id: { in: bookIds } } });
-    await db.movie.deleteMany({ where: { id: { in: movieIds } } });
+    await db.work.deleteMany({ where: { id: { in: movieIds } } });
     await db.$disconnect();
   }
 });
@@ -89,7 +90,7 @@ test("M5.6: private matching-only and media focus honor true genres, exclusions 
     const excludedBook = await book(db, `M56 Excluded ${id()}`, [filmGenre, excludedGenre]); bookIds.push(excludedBook.id);
     const unrelatedBook = await book(db, `M56 Unrelated ${id()}`, [`M56Other${id()}`]); bookIds.push(unrelatedBook.id);
     await db.bookshelfEntry.create({ data: { userId: user.id, bookId: savedBook.id, state: "READ" } });
-    await db.rating.create({ data: { userId: user.id, movieId: ratedFilm.id, score: 9 } });
+    await db.rating.create({ data: { userId: user.id, workId: ratedFilm.id, score: 9 } });
     await db.bookRecommendationSetting.upsert({ where: { userId: user.id }, create: { userId: user.id, mode: "PERSONALIZED", excludedGenres: [excludedGenre] }, update: { mode: "PERSONALIZED", excludedGenres: [excludedGenre] } });
     await page.goto("/discover/for-you?focus=books&matches=only");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
@@ -113,7 +114,7 @@ test("M5.6: private matching-only and media focus honor true genres, exclusions 
     await expect(films.getByRole("heading", { name: recommendedFilm.title })).toHaveCount(0);
   } finally {
     await db.book.deleteMany({ where: { id: { in: bookIds } } });
-    await db.movie.deleteMany({ where: { id: { in: movieIds } } });
+    await db.work.deleteMany({ where: { id: { in: movieIds } } });
     await db.$disconnect();
   }
 });

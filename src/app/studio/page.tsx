@@ -10,7 +10,7 @@ export default async function StudioPage() {
   const editor = canEditEditorial(user.role);
   const articles = await db.editorialArticle.findMany({
     where: editor ? undefined : { authorId: user.id },
-    include: { author: { select: { handle: true } }, movie: { select: { title: true } } },
+    include: { author: { select: { handle: true } }, work: { select: { title: true } } },
     orderBy: { updatedAt: "desc" }, take: 100,
   });
   return <div className="container">
@@ -22,7 +22,7 @@ export default async function StudioPage() {
       {articles.length === 0 && <p className="muted">No articles yet.</p>}
       <div className="curationList">{articles.map((a) => <div key={a.id} className="curationRow">
         <div><Link href={`/studio/articles/${a.id}`}><strong>{a.title}</strong></Link>
-          <p className="muted">{a.status.replaceAll("_", " ")} · {a.type} · @{a.author.handle}{a.movie ? ` · ${a.movie.title}` : ""} · v{a.version}</p></div>
+          <p className="muted">{a.status.replaceAll("_", " ")} · {a.type} · @{a.author.handle}{a.work ? ` · ${a.work.title}` : ""} · v{a.version}</p></div>
         <Link className="secondaryButton button" href={`/studio/articles/${a.id}`} aria-label={`Open ${a.title}`}>Open</Link>
       </div>)}</div>
     </div>
