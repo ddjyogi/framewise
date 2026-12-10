@@ -17,18 +17,25 @@ export type NavItem = {
   icon?: IconName;
 };
 
-const EXPLORE_NAV: NavItem = {
-  href: "/discover",
-  label: "Explore",
-  match: ["/discover", "/movies", "/books", "/genres", "/compare", "/people"],
-  icon: "compass",
+const FILMS_NAV: NavItem = {
+  href: "/movies",
+  label: "Films",
+  match: ["/movies", "/discover", "/genres", "/compare", "/people"],
+  icon: "film",
 };
 
-const REVIEWS_NAV: NavItem = {
+const CRITICS_NAV: NavItem = {
   href: "/reviews",
-  label: "Reviews",
+  label: "Critic reviews",
   match: ["/reviews", "/authors"],
   icon: "pen",
+};
+
+const BOOKS_NAV: NavItem = {
+  href: "/books",
+  label: "Books",
+  match: ["/books"],
+  icon: "book",
 };
 
 const LIBRARY_NAV: NavItem = {
@@ -38,19 +45,19 @@ const LIBRARY_NAV: NavItem = {
   icon: "library",
 };
 
-/** Consumer navigation is organized around tasks, not media-specific implementation pages. */
-export const PRIMARY_NAV: NavItem[] = [EXPLORE_NAV, REVIEWS_NAV];
+/** Step 2.3 header: films first, then critics. Books join only while they are switched on. */
+export const PRIMARY_NAV: NavItem[] = [FILMS_NAV, CRITICS_NAV];
 
-export function primaryNav(signedIn: boolean): NavItem[] {
-  return signedIn ? [...PRIMARY_NAV, LIBRARY_NAV] : PRIMARY_NAV;
+export function primaryNav(signedIn: boolean, books = false): NavItem[] {
+  return [...PRIMARY_NAV, ...(books ? [BOOKS_NAV] : []), ...(signedIn ? [LIBRARY_NAV] : [])];
 }
 
-/** Phone tabs keep account creation discoverable instead of hiding it with the desktop CTA. */
+/** Phone tabs keep account creation discoverable instead of hiding it with the desktop button. */
 export function tabNav(signedIn: boolean): NavItem[] {
   return [
     { href: "/", label: "Home", match: ["/"], exact: true, icon: "home" },
-    EXPLORE_NAV,
-    REVIEWS_NAV,
+    FILMS_NAV,
+    { ...CRITICS_NAV, label: "Critics" },
     signedIn
       ? LIBRARY_NAV
       : { href: "/signup", label: "Join", match: ["/signup"], exact: true, icon: "user" },

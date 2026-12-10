@@ -72,7 +72,7 @@ export async function currentUser() {
       where: { id: payload.jti },
       select: {
         userId: true, expiresAt: true, revokedAt: true,
-        user: { select: { id: true, email: true, handle: true, role: true } },
+        user: { select: { id: true, email: true, handle: true, role: true, theme: true } },
       },
     });
     if (!session || session.userId !== payload.sub || session.revokedAt || session.expiresAt <= new Date()) return null;

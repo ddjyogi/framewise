@@ -2,19 +2,22 @@ import { describe, expect, it } from "vitest";
 import { PRIMARY_NAV, accountSections, hasAdminHome, hasWorkspace, isActivePath, primaryNav, tabNav, waitingCount, workspaceSections } from "./site-nav";
 
 const labels = (role: string, books = true) => workspaceSections(role, undefined, books).flatMap((section) => section.items.map((item) => item.label));
-const explore = PRIMARY_NAV[0];
-const reviews = PRIMARY_NAV[1];
+const films = PRIMARY_NAV[0];
+const critics = PRIMARY_NAV[1];
 
 describe("site navigation active state", () => {
   it("marks a section active on its own pages and children", () => {
-    expect(isActivePath("/movies", explore)).toBe(true);
-    expect(isActivePath("/movies/arrival-2016", explore)).toBe(true);
-    expect(isActivePath("/compare", explore)).toBe(true);
-    expect(isActivePath("/books/community", explore)).toBe(true);
+    expect(isActivePath("/movies", films)).toBe(true);
+    expect(isActivePath("/movies/arrival-2016", films)).toBe(true);
+    expect(isActivePath("/compare", films)).toBe(true);
+    expect(isActivePath("/discover/world", films)).toBe(true);
+    expect(isActivePath("/books/community", films)).toBe(false);
   });
   it("does not confuse /bookshelf with /books", () => {
-    expect(isActivePath("/bookshelf", explore)).toBe(false);
-    expect(isActivePath("/authors", reviews)).toBe(true);
+    const books = primaryNav(false, true)[2];
+    expect(isActivePath("/books/community", books)).toBe(true);
+    expect(isActivePath("/bookshelf", books)).toBe(false);
+    expect(isActivePath("/authors", critics)).toBe(true);
   });
   it("matches Home exactly", () => {
     const home = tabNav(false)[0];
@@ -22,10 +25,11 @@ describe("site navigation active state", () => {
     expect(isActivePath("/movies", home)).toBe(false);
   });
   it("keeps account creation visible for guests and Library visible for members", () => {
-    expect(tabNav(false).map((t) => t.label)).toEqual(["Home", "Explore", "Reviews", "Join"]);
-    expect(tabNav(true).map((t) => t.label)).toEqual(["Home", "Explore", "Reviews", "Library"]);
-    expect(primaryNav(false).map((t) => t.label)).toEqual(["Explore", "Reviews"]);
-    expect(primaryNav(true).map((t) => t.label)).toEqual(["Explore", "Reviews", "Library"]);
+    expect(tabNav(false).map((t) => t.label)).toEqual(["Home", "Films", "Critics", "Join"]);
+    expect(tabNav(true).map((t) => t.label)).toEqual(["Home", "Films", "Critics", "Library"]);
+    expect(primaryNav(false).map((t) => t.label)).toEqual(["Films", "Critic reviews"]);
+    expect(primaryNav(true).map((t) => t.label)).toEqual(["Films", "Critic reviews", "Library"]);
+    expect(primaryNav(true, true).map((t) => t.label)).toEqual(["Films", "Critic reviews", "Books", "Library"]);
     expect(isActivePath("/watchlist", tabNav(true)[3])).toBe(true);
   });
 });

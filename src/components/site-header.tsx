@@ -14,7 +14,9 @@ import {
 } from "@/lib/site-nav";
 import { HeaderEnhancer, NavLinks } from "./site-nav-client";
 import { SiteIcon } from "./site-icons";
+import { ThemeMenuChoice, ThemeToggle } from "./theme-controls";
 import { booksEnabled, searchPath } from "@/lib/features";
+import type { Theme } from "@/lib/theme";
 
 type HeaderUser = { id: string; handle: string; role: string } | null;
 
@@ -74,7 +76,16 @@ function AdminHomeLink() {
   );
 }
 
-export async function SiteHeader({ user }: { user: HeaderUser }) {
+/** The FRAMEWISE mark: three lime frames leaning forward. */
+function BrandMark() {
+  return (
+    <svg className="siteBrandMark" aria-hidden="true" focusable="false" width="24" height="22" viewBox="0 0 26 22">
+      <path d="M6 0h5L5 22H0zM14 0h5l-6 22H8zM22 0h4l-6 22h-4z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export async function SiteHeader({ user, theme }: { user: HeaderUser; theme: Theme }) {
   const books = booksEnabled();
   const search = searchPath(books);
   const searchLabel = books ? "Search films and books" : "Search films";
@@ -87,8 +98,11 @@ export async function SiteHeader({ user }: { user: HeaderUser }) {
     <header className="siteHeader">
       <HeaderEnhancer />
       <div className="siteHeaderInner">
-        <Link className="siteBrand" href="/" aria-label="FRAMEWISE home">FRAMEWISE<span aria-hidden="true">.</span></Link>
-        <NavLinks items={primaryNav(Boolean(user))} label="Main navigation" className="siteNav" />
+        <Link className="siteBrand" href="/" aria-label="FRAMEWISE home">
+          <BrandMark />
+          <span className="siteBrandName">FRAMEWISE<span className="siteBrandDot">.</span></span>
+        </Link>
+        <NavLinks items={primaryNav(Boolean(user), books)} label="Main navigation" className="siteNav" />
         <div className="siteSpacer" />
         <form role="search" action={search} method="get" className="siteSearch">
           <label htmlFor="site-search" className="srOnly">Search FRAMEWISE</label>
@@ -99,6 +113,7 @@ export async function SiteHeader({ user }: { user: HeaderUser }) {
         <Link href={search} className="siteIconLink siteSearchIcon" aria-label={searchLabel}>
           <SiteIcon name="search" size={22} />
         </Link>
+        <ThemeToggle theme={theme} />
 
         {!user && (
           <div className="siteAuth">
@@ -148,6 +163,8 @@ export async function SiteHeader({ user }: { user: HeaderUser }) {
                   <Link href={`/members/${user.handle}`}>View public profile</Link>
                 </div>
               </div>
+              <hr className="siteMenuDivider" />
+              <ThemeMenuChoice theme={theme} />
               <hr className="siteMenuDivider" />
               <MenuSections sections={accountSections(books)} idPrefix="acct" />
               {workspace.length > 0 && (

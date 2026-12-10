@@ -1,13 +1,11 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { filmWhere } from "@/lib/film";
 import { answerSchema, aspectFitsFilm, expectationSchema, lensFitsFilm, lensSchema } from "@/lib/genre-answers";
 import { enforceUserWriteLimit } from "@/lib/rate-limit";
-import { parseTheme, preferenceFromTheme, THEME_COOKIE, THEME_COOKIE_MAX_AGE } from "@/lib/theme";
 
 /**
  * Actions for the one-tap rating flow. They return a result instead of redirecting,
@@ -73,21 +71,5 @@ export async function saveRatingDetails(workId: string, input: { lens?: unknown;
   const updated = await db.rating.updateMany({ where: { userId: ctx.user.id, workId }, data });
   if (!updated.count) return { ok: false, error: "rate-first" };
   refresh(ctx.film.slug);
-  return { ok: true };
-}
-
-/** Switch between the dark and light themes: saved to the account, and in a cookie for visitors. */
-export async function chooseTheme(theme: unknown): Promise<GenreActionResult> {
-  const choice = parseTheme(theme);
-  if (!choice) return { ok: false, error: "invalid" };
-  const user = await currentUser();
-  if (user) {
-    try { await enforceUserWriteLimit(user.id); } catch { return { ok: false, error: "busy" }; }
-    await db.user.update({ where: { id: user.id }, data: { theme: preferenceFromTheme(choice) } });
-  }
-  (await cookies()).set(THEME_COOKIE, choice, {
-    path: "/", maxAge: THEME_COOKIE_MAX_AGE, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production",
-  });
-  revalidatePath("/", "layout");
   return { ok: true };
 }
