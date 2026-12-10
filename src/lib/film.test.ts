@@ -8,7 +8,7 @@ const work: WorkWithFilm = {
   id: "w1", mediaType: "FILM", slug: "arrival-2016", title: "Arrival", summary: "A linguist meets visitors.",
   releaseYear: 2016, releaseDate: new Date("2016-11-11"), genres: ["Science Fiction", "Drama"],
   originalLanguage: "en", countries: ["US"], imageUrl: "https://image.tmdb.org/t/p/w500/a.jpg", backdropUrl: null,
-  editorPick: true, searchText: "", ratingCount: 2, ratingSum: 14, reviewCount: 1, createdAt: created, updatedAt: created,
+  editorPick: true, searchText: "", ratingCount: 2, ratingSum: 14, reviewCount: 1, expectBeat: 0, expectMet: 0, expectFellShort: 0, createdAt: created, updatedAt: created,
   film: {
     workId: "w1", tmdbId: 329865, director: "Denis Villeneuve", runtimeMinutes: 116, tagline: "Why are they here?",
     castMembers: [{ id: 1, name: "Amy Adams", character: "Louise", profilePath: null }], castSearchText: "Amy Adams",

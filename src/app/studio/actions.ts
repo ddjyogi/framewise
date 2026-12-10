@@ -9,6 +9,7 @@ import { enforceUserWriteLimit } from "@/lib/rate-limit";
 import { parseMediaForm } from "@/lib/editorial-media";
 import { parseEditorialProfile } from "@/lib/editorial-profile";
 import { filmWhere } from "@/lib/film";
+import { parseCriticAnswersForm } from "@/lib/genre-answers";
 import { canEditEditorial, canEditDraft, canReschedule, canWriteEditorial, nextEditorialStatus, parseArticleForm, safeSlug, validPublishAt, type EditorialAction } from "@/lib/editorial";
 
 async function requireContributor() {
@@ -152,4 +153,28 @@ export async function saveEditorialProfile(form: FormData) {
   revalidatePath(`/authors/${user.handle}`);
   revalidatePath("/reviews");
   redirect("/studio/profile?notice=saved");
+}
+
+/** The critic's answers to the film's genre questions. Same edit rules as the article text. */
+export async function saveEditorialAspects(articleId: string, form: FormData) {
+  const user = await requireContributor();
+  const result = await db.$transaction(async (tx) => {
+    const article = await tx.editorialArticle.findUnique({
+      where: { id: articleId }, select: { authorId: true, status: true, work: { select: { genres: true, mediaType: true } } },
+    });
+    if (!article || article.authorId !== user.id || !canEditDraft(article.status)) return "forbidden";
+    if (!article.work || article.work.mediaType !== "FILM") return "invalid-aspects";
+    const parsed = parseCriticAnswersForm(form, article.work.genres);
+    if (!parsed) return "invalid-aspects";
+    await tx.editorialAspectAnswer.deleteMany({ where: { articleId } });
+    if (parsed.answers.length) {
+      await tx.editorialAspectAnswer.createMany({ data: parsed.answers.map((a) => ({ articleId, ...a })) });
+    }
+    await tx.editorialArticle.update({ where: { id: articleId }, data: { lens: parsed.lens } });
+    await tx.editorialEvent.create({ data: { articleId, actorId: user.id, action: "ASPECTS_EDIT", fromStatus: article.status, toStatus: article.status } });
+    return "aspects-saved";
+  });
+  if (result === "forbidden") notFound();
+  revalidatePath(`/studio/articles/${articleId}`);
+  redirect(`/studio/articles/${articleId}?notice=${result}`);
 }

@@ -78,6 +78,25 @@ enum EditorialStatus {
   ARCHIVED
 }
 
+// One-tap answer to a genre question (see src/lib/genre-questions.ts).
+enum AspectVerdict {
+  LOVED
+  MIXED
+  DIDNT_WORK
+}
+
+enum Expectation {
+  BEAT
+  MET
+  FELL_SHORT
+}
+
+// Site theme a member chose; null means the site default (dark).
+enum ThemePreference {
+  DARK
+  LIGHT
+}
+
 model User {
   id                        String                     @id @default(cuid())
   email                     String                     @unique
@@ -87,8 +106,10 @@ model User {
   displayName               String?
   bio                       String?                    @db.Text
   avatarUrl                 String?
+  theme                     ThemePreference?
   createdAt                 DateTime                   @default(now())
   ratings                   Rating[]
+  aspectAnswers             AspectAnswer[]
   reviews                   Review[]
   bookRatings               BookRating[]
   bookReviews               BookReview[]
@@ -138,6 +159,11 @@ model Work {
   ratingCount       Int                @default(0)
   ratingSum         Int                @default(0)
   reviewCount       Int                @default(0)
+  // Stored "how did it compare with what you expected" totals, kept by the same
+  // trigger and with the same hidden-review rule as the rating totals.
+  expectBeat        Int                @default(0)
+  expectMet         Int                @default(0)
+  expectFellShort   Int                @default(0)
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @default(now()) @updatedAt
   film              FilmDetails?
@@ -145,6 +171,8 @@ model Work {
   reviews           Review[]
   libraryEntries    LibraryEntry[]
   editorialArticles EditorialArticle[]
+  aspectAnswers     AspectAnswer[]
+  aspectTotals      WorkAspectTotal[]
 
   @@index([mediaType, createdAt])
   @@index([mediaType, title])
@@ -167,14 +195,17 @@ model FilmDetails {
 }
 
 model Rating {
-  id        String   @id @default(cuid())
-  userId    String
-  workId    String
-  score     Int
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  id          String       @id @default(cuid())
+  userId      String
+  workId      String
+  score       Int
+  // Genre lens the member rated under (src/lib/genre-questions.ts); null = the film's default.
+  lens        String?      @db.VarChar(20)
+  expectation Expectation?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  work        Work         @relation(fields: [workId], references: [id], onDelete: Cascade)
 
   @@unique([userId, workId])
   @@index([workId])
@@ -264,34 +295,37 @@ model ModerationAction {
 
 // M3: editorial publishing is distinct from user-generated community reviews.
 model EditorialArticle {
-  id               String              @id @default(cuid())
-  slug             String              @unique
-  type             EditorialType       @default(REVIEW)
-  status           EditorialStatus     @default(DRAFT)
+  id               String                  @id @default(cuid())
+  slug             String                  @unique
+  type             EditorialType           @default(REVIEW)
+  status           EditorialStatus         @default(DRAFT)
   title            String
-  excerpt          String              @db.Text
-  body             String              @db.Text
-  containsSpoilers Boolean             @default(false)
+  excerpt          String                  @db.Text
+  body             String                  @db.Text
+  containsSpoilers Boolean                 @default(false)
   seoTitle         String?
-  seoDescription   String?             @db.Text
+  seoDescription   String?                 @db.Text
   coverUrl         String?
   coverAlt         String?
   coverCredit      String?
   score            Int?
   workId           String?
-  work             Work?               @relation(fields: [workId], references: [id], onDelete: Restrict)
+  work             Work?                   @relation(fields: [workId], references: [id], onDelete: Restrict)
   authorId         String
-  author           User                @relation("EditorialAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  author           User                    @relation("EditorialAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   editorId         String?
-  editor           User?               @relation("EditorialEditor", fields: [editorId], references: [id], onDelete: SetNull)
-  version          Int                 @default(1)
+  editor           User?                   @relation("EditorialEditor", fields: [editorId], references: [id], onDelete: SetNull)
+  version          Int                     @default(1)
   // A published article is public only when publishAt <= now.
   publishAt        DateTime?
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
   revisions        EditorialRevision[]
   events           EditorialEvent[]
   media            EditorialMedia[]
+  // Genre lens of the critic's answers; null = the film's default.
+  lens             String?                 @db.VarChar(20)
+  aspectAnswers    EditorialAspectAnswer[]
 
   @@index([status, publishAt])
   @@index([workId, status, publishAt])
@@ -542,4 +576,47 @@ model BookRecommendationSetting {
   excludedGenres String[]               @default([])
   updatedAt      DateTime               @updatedAt
   user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// A member's one-tap answer to a genre question about a work, with an optional
+// one-line note. Answers from members whose review of the work a moderator hid are
+// left out of the totals, the same rule as ratings.
+model AspectAnswer {
+  userId      String
+  workId      String
+  aspect      String        @db.VarChar(40)
+  verdict     AspectVerdict
+  note        String?       @db.VarChar(140)
+  noteSpoiler Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  work        Work          @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@id([userId, workId, aspect])
+  @@index([workId, aspect])
+}
+
+// Per-work, per-question answer totals, kept by database triggers. Read-only for the app.
+model WorkAspectTotal {
+  workId    String
+  aspect    String @db.VarChar(40)
+  loved     Int    @default(0)
+  mixed     Int    @default(0)
+  didntWork Int    @default(0)
+  work      Work   @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@id([workId, aspect])
+}
+
+// The critic's answers to the same questions, attached to their review. They show
+// only while the review is published.
+model EditorialAspectAnswer {
+  articleId String
+  aspect    String           @db.VarChar(40)
+  verdict   AspectVerdict
+  note      String?          @db.VarChar(140)
+  article   EditorialArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, aspect])
 }
