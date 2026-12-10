@@ -10,6 +10,52 @@ Windows before the next is committed.
 | 3 | Rating flow (desktop and phone) | |
 | 4 | Homepage and genre lens, profile badges, "How scores work", Studio critic answers, low-data states | |
 
+## Security update: Next.js 15.5.29 (between parts 2 and 3) — done: Windows run passed 2026-12-10
+
+**What and why.** Next.js 15.5.28 has three published security advisories that affect the live
+site: an image-optimiser SVG bypass, HttpOnly cookie exposure on Edge routes, and response
+injection when self-hosting. 15.5.29 is the patch release that fixes them, with no new features.
+In the same update:
+
+| Package | From | To | Why |
+|---|---|---|---|
+| `next`, `eslint-config-next` (and `@next/*`) | 15.5.28 | 15.5.29 | the three advisories above |
+| `cross-spawn` (test and lint tools only) | 7.0.6 | 7.1.2 | command-injection advisories on Windows |
+| `minimatch` under `@typescript-eslint/typescript-estree` (lint only) | 11.0.1 | 11.0.12 | the existing override in `package.json` pinned a version that now has advisories |
+
+**Left on purpose:** `effect`, which the Prisma command-line tool pins exactly at 3.21.0. Its
+advisory is a slow-regex problem in a part no visitor input reaches. Forcing a newer version
+under Prisma could break migrations, and `npm audit fix --force` would *downgrade* Prisma. It
+clears when Prisma ships a patch; `npm audit` will keep listing it until then.
+
+### Steps
+
+Stop `npm run dev` first. On Windows, the running server locks Next.js's files.
+
+```powershell
+cd C:\projects\framewise
+npm install
+npm update cross-spawn
+npm audit
+```
+
+`package.json` already has the new versions; `npm install` brings `package-lock.json` in line.
+`npm audit` should now list only `effect` (through `@prisma/config` and `prisma`).
+
+Then the usual checks:
+
+```powershell
+npm run typecheck
+npm test
+npm run ops:test
+.\scripts\prepare-e2e.ps1
+npm run test:e2e
+npm run build
+```
+
+Expected: unit tests **276 passed**; ops tests **35 passed, 1 skipped**; browser tests
+**72 passed**; the build header shows **Next.js 15.5.29**.
+
 ## Part 1 — themes, font and header
 
 **Starting baseline:** v0.6.2 (`8551441`), 14 migrations. **No migration in this part.**
