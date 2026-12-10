@@ -29,6 +29,9 @@ async function createReview(page: Page, movieLabel: string, id: string) {
 }
 
 test("rich editorial: author profile, safe media, preview, and published SEO", async ({ browser }) => {
+  // Two sign-ups, media, preview and a full review workflow on a cold dev server: allow the
+  // same budget as the other multi-account tests (it exceeded the 60s default at the last step).
+  test.setTimeout(150_000);
   const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
   const author = account(), editor = account(), id = randomUUID().slice(0, 8);
   const film = await createFilm(db, { slug: `rich-film-${id}`, title: `Rich Film ${id}`, releaseYear: 2026, director: "Test Director", synopsis: "Test film.", genres: ["Drama"] });

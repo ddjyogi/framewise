@@ -390,6 +390,17 @@ footer { background: var(--panel); border-color: var(--line); color: var(--muted
   .hero .row .button { width: 100%; text-align: center; }
 }
 
+/* Older member and review styles still carried dark-theme colours (pale text that failed
+   WCAG contrast on the light theme). Re-expressed with theme tokens: 12+:1 and 5+:1. */
+.memberTabs a[aria-current=page], .memberSort a[aria-current=page] {
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.memberPrivateNote { color: var(--ink); background: var(--surface-muted); }
+.reviewHelpfulCount { color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
   .button, button, .movieCard { transition: none; }
 }
