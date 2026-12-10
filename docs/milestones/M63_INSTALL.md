@@ -6,7 +6,7 @@ Windows before the next is committed.
 | Part | What | Status |
 |---|---|---|
 | 1 | Look and feel: Dark and Light themes, theme switch, Inter font, new header | done: Windows run passed 2026-12-10 (241 unit, 65 browser tests, build) |
-| 2 | Film page | next |
+| 2 | Film page | done: Windows run passed 2026-12-10 (276 unit, 72 browser tests, build) |
 | 3 | Rating flow (desktop and phone) | |
 | 4 | Homepage and genre lens, profile badges, "How scores work", Studio critic answers, low-data states | |
 
@@ -69,3 +69,47 @@ Open http://localhost:3000. Check:
 3. Signed in, the account menu shows **Theme** with a tick on the current choice.
 4. Sign in on a second browser: your account's choice follows you.
 5. The header stays dark in both themes.
+
+## Part 2 — the film page
+
+**Starting baseline:** part 1 (`b5513ec`). **No migration and no new package in this part.**
+
+### What changed, in plain words
+
+| Piece | What it does | Where |
+|---|---|---|
+| Hero | The film's still across the full width (a dark frame when there is none), the genres, the title in light capitals, the director and the story. The **FRAMEWISE score ring** with where the number comes from ("Critic 8 · Members 7.4 from 1,240 ratings"), or what it still needs. Buttons: Rate it (jumps to your rating for now; the one-tap flow is part 3), Watchlist, and Trailer when TMDB has one. | `src/app/movies/[slug]/page.tsx`, `src/components/film/score-ring.tsx` |
+| Side column | Poster, the critic's and the members' scores, and the film's facts: director, year, runtime ("3 h 34 min"), language and country by name, and the genre it is judged as. | same page |
+| The critic's verdict | The newest critic review's headline and opening, the critic with the FRAMEWISE critic badge, and "Read the full critique". If there is none, one plain line says so. | same page |
+| What people think | The summary sentence, the "met or beat expectations" line, and **Loved / Divided / Didn't land** columns: each topic with its numbers, a member's quote (never a spoiler note) and whether the critic agrees. Topics answered only by the critic are labelled as the critic's. "See the full breakdown" opens a bar for every topic. Films with several genres get "Judge it as" links. With too few answers it says "Too early to tell" instead of showing empty boxes. | `src/components/film/film-key-points.tsx` |
+| Reviews | Members and Critic tabs (links, so they work without scripts and can be shared). Badge holders first, then the most helpful, then the newest; ten at a time with "Show more". Each review shows the member's avatar, badges, their score and up to three topics they loved or missed. Spoilers stay under a blur until tapped. Helpful and Report work as before. | `src/components/film/film-reviews.tsx`, `src/lib/film-page-data.ts` |
+| More verdicts | The three newest critic reviews of other films, with their score and what members loved and missed. Shown only when there are some. | `src/components/film/more-verdicts.tsx` |
+| Kept | Your rating and review forms (until part 3), cast, "More films like this" with Compare links, the TMDB credit. | same page |
+| Shared pieces | Badge chips (icon plus name, never colour alone), member avatars (their picture, or their initial on a colour of their own), and the plain wording helpers, all unit-tested. Badge and chip colours are in both themes and in the contrast test. | `src/components/badge-chips.tsx`, `src/components/member-avatar.tsx`, `src/lib/film-page.ts` |
+
+Two older browser tests were updated because the page now shows the scores as "Critic" and
+"Members" instead of "FRAMEWISE editorial ·" and "FRAMEWISE community ·", and the reviews heading
+became tabs: `e2e/member-journey.spec.ts` and `e2e/editorial-workflow.spec.ts`.
+
+### Run the checks
+
+Stop `npm run dev`, then:
+
+```powershell
+cd C:\projects\framewise
+npm run typecheck
+npm test
+.\scripts\prepare-e2e.ps1
+npm run test:e2e
+npm run build
+```
+
+Expected: unit tests **276 passed** (was 241); browser tests **72 passed** (was 65: the new
+`e2e/film-page.spec.ts` adds 7, including WCAG scans of a busy film page in both themes on
+desktop and phone); build succeeds. `npm run ops:test` is unchanged (35 passed, 1 skipped).
+
+### Look at it
+
+`npm run dev`, then open a film that has ratings and reviews, in Dark and in Light, on a wide
+window and a narrow one. Try "See the full breakdown", the Critic tab, a spoiler, and a film
+nobody has rated yet.

@@ -7,13 +7,25 @@ import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { filmInclude, filmWhere, storedScore, toFilm } from "@/lib/film";
 import { rankRelatedFilms } from "@/lib/compare";
-import { editorialScore, publishedEditorialWhere } from "@/lib/editorial";
 import { rateMovie, saveReview, setWatchlist } from "@/app/actions";
 import { getTmdbMovieDetails, tmdbConfigured } from "@/lib/tmdb";
 import { castFor, parseStoredCast, pickTrailer, tmdbImageUrl } from "@/lib/tmdb-normalize";
+import { criticAverage, framewiseScore } from "@/lib/framewise-score";
+import { filmKeyPoints } from "@/lib/key-points-data";
+import { criticReviewsFor, moreVerdicts, rankedMemberReviews } from "@/lib/film-page-data";
+import {
+  countryNames, formatRuntime, formatScore, languageName, lensLabel, longDate, noScoreText,
+  reviewsShown, reviewTab, safeTmdbImage, scoreSources,
+} from "@/lib/film-page";
 import { MoviePoster } from "@/components/movie-poster";
 import { MovieCard } from "@/components/movie-card";
-import { ReviewFeedbackControls } from "@/components/review-feedback-controls";
+import { MemberAvatar } from "@/components/member-avatar";
+import { BadgeChip } from "@/components/badge-chips";
+import { SiteIcon } from "@/components/site-icons";
+import { ScoreRing } from "@/components/film/score-ring";
+import { FilmKeyPoints } from "@/components/film/film-key-points";
+import { FilmReviews } from "@/components/film/film-reviews";
+import { MoreVerdicts } from "@/components/film/more-verdicts";
 
 const notices: Record<string, string> = {
   "rating-saved": "Your rating has been saved.",
@@ -31,7 +43,6 @@ const notices: Record<string, string> = {
 };
 
 export const dynamic = "force-dynamic";
-const REVIEWS_SHOWN = 50;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -65,31 +76,35 @@ export default async function MovieDetail({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; lens?: string; tab?: string; show?: string }>;
 }) {
   const { slug } = await params;
-  const { notice } = await searchParams;
+  const query = await searchParams;
   const user = await currentUser();
   const work = await db.work.findFirst({ where: filmWhere({ slug }), include: filmInclude });
   if (!work) notFound();
   const movie = toFilm(work);
-  // Totals are kept on the film by the database; only the reviews shown are loaded.
-  const [publicReviews, ownRating, ownReview, saved] = await Promise.all([
-    db.review.findMany({
-      where: { workId: movie.id, status: "VISIBLE" },
-      include: {
-        user: { select: { handle: true } },
-        _count: { select: { helpfulVotes: true } },
-        helpfulVotes: { where: { userId: user?.id ?? "" }, select: { userId: true } },
-        reports: { where: { reporterId: user?.id ?? "" }, select: { id: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: REVIEWS_SHOWN,
-    }),
+  const tab = reviewTab(query.tab);
+  const show = reviewsShown(query.show);
+
+  // Totals are kept on the film by the database; only the reviews on screen are loaded in full.
+  const [ownRating, ownReview, saved, critics, think] = await Promise.all([
     user ? db.rating.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
     user ? db.review.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
     user ? db.libraryEntry.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
+    criticReviewsFor(movie.id),
+    filmKeyPoints(work, typeof query.lens === "string" ? query.lens : null),
   ]);
+  const lensParam = think.lens === think.lenses[0] ? null : think.lens;
+  const [members, verdicts] = await Promise.all([
+    rankedMemberReviews(movie.id, think.lens, user?.id ?? null, show),
+    moreVerdicts(movie.id),
+  ]);
+  const score = framewiseScore(criticAverage(critics.map((c) => c.score)), storedScore(movie));
+  const memberScore = score.members;
+  const criticScore = score.critic;
+  const verdict = critics[0] ?? null;
+
   // Cached provider data is optional. Member actions and local details work offline.
   const external =
     movie.tmdbId && tmdbConfigured() && process.env.FRAMEWISE_E2E !== "1"
@@ -115,247 +130,285 @@ export default async function MovieDetail({
       })).map(toFilm)
     : [];
   const related = rankRelatedFilms(movie, relatedCandidates, 4);
-  const score = storedScore(movie);
-  const editorialReviews = await db.editorialArticle.findMany({
-    where: { ...publishedEditorialWhere(), workId: movie.id, type: "REVIEW" },
-    select: { id: true, slug: true, title: true, score: true, author: { select: { handle: true } } },
-    orderBy: { publishAt: "desc" },
-  });
-  const critic = editorialScore(editorialReviews.map((article) => article.score));
+
+  const backdrop = safeTmdbImage(movie.backdropUrl);
+  const runtime = formatRuntime(movie.runtimeMinutes);
+  const language = languageName(movie.originalLanguage);
+  const countries = countryNames(movie.originCountries);
+  const rateHref = user ? "#rate" : "/login";
 
   return (
-    <div className="container">
-      <Link className="muted" href="/movies">
-        ← All movies
-      </Link>
-      {notice && notices[notice] && (
-        <p className="notice" role="status">
-          {notices[notice]}
-        </p>
-      )}
-      {movie.backdropUrl && (
-        <Image
-          src={movie.backdropUrl}
-          width={1120}
-          height={360}
-          alt={`${movie.title} film backdrop`}
-          className="movieBackdrop"
-        />
-      )}
-      <div className="detail movieDetailHeader">
-        <MoviePoster title={movie.title} url={movie.posterUrl} detail />
-        <div>
-          <div className="eyebrow">{movie.genres.join(" · ")}</div>
-          <h1 className="movieDetailTitle">{movie.title}</h1>
-          <p className="muted movieDetailMeta">
-            {movie.releaseYear} · Directed by {movie.director}
-            {movie.runtimeMinutes ? ` · ${movie.runtimeMinutes} min` : ""}
-            {movie.originalLanguage ? ` · ${movie.originalLanguage.toUpperCase()}` : ""}
-            {movie.originCountries.length ? ` · ${movie.originCountries.join(", ")}` : ""}
-          </p>
-          {movie.tagline && (
-            <p>
-              <em>{movie.tagline}</em>
-            </p>
-          )}
-          <p>{movie.synopsis}</p>
-          <div className="row scoreComparison">
-            <div className="ratingBox">
-              <strong className="score">{score.mean !== null ? `${score.mean.toFixed(1)}/10` : "Not yet rated"}</strong>
-              <p className="muted">FRAMEWISE community · {score.count} eligible ratings</p>
-            </div>
-            <div className="ratingBox">
-              <strong className="score">
-                {critic.mean !== null ? `${critic.mean.toFixed(1)}/10` : "Not yet rated"}
-              </strong>
-              <p className="muted">FRAMEWISE editorial · {critic.count} published critic scores</p>
-            </div>
-          </div>
-          <div className="row">
-            {trailer && (
-              <a
-                className="button secondaryButton"
-                href={`https://www.youtube.com/watch?v=${trailer.key}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Watch trailer <span className="externalNote">(YouTube)</span>
-              </a>
-            )}
-            {user ? (
-              <form action={setWatchlist.bind(null, movie.id, saved ? "REMOVE" : "ADD", "MOVIE")}>
-                <button>{saved ? "Remove from watchlist" : "Add to watchlist"}</button>
-              </form>
-            ) : (
-              <Link className="button" href="/login">
-                Sign in to rate or review
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
-      {cast.length > 0 && (
-        <section className="panel">
-          <h2>Cast &amp; characters</h2>
-          <div className="castGrid">
-            {cast.slice(0, 12).map((person, i) => {
-              const portrait = tmdbImageUrl(person.profilePath, "w185");
-              const content = (
-                <>
-                  {portrait ? (
-                    <Image src={portrait} alt="" width={100} height={150} />
-                  ) : (
-                    <div className="castPlaceholder" aria-hidden="true">
-                      {person.name.slice(0, 1)}
-                    </div>
-                  )}
-                  <div>
-                    <strong>{person.name}</strong>
-                    {person.character && <p className="muted">{person.character}</p>}
-                  </div>
-                </>
-              );
-              return person.id ? (
-                <Link key={`${person.id}-${i}`} className="castPerson" href={`/people/${person.id}`}>
-                  {content}
-                </Link>
-              ) : (
-                <div key={`${person.name}-${i}`} className="castPerson">
-                  {content}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {movie.tmdbId && (
-        <p className="muted attributionText">
-          Metadata:{" "}
-          <a href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noopener noreferrer">
-            TMDB
-          </a>
-          . Community scores and reviews belong to FRAMEWISE.
-        </p>
-      )}
-      {user && (
-        <div className="panel">
-          <h2>Your rating</h2>
-          <form className="form" action={rateMovie.bind(null, movie.id)}>
-            <label htmlFor="score">Score from 1 to 10</label>
-            <select name="score" id="score" defaultValue={ownRating?.score ?? ""} required>
-              <option value="" disabled>
-                Choose a rating
-              </option>
-              {Array.from({ length: 10 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  {i + 1}/10
-                </option>
-              ))}
-            </select>
-            <button>Save rating</button>
-          </form>
-          <h2 style={{ marginTop: 35 }}>Your review</h2>
-          {ownReview?.status === "HIDDEN" && (
-            <p className="notice" role="status">
-              Your review is hidden by moderation. Editing cannot restore it. Its rating remains excluded from public
-              scores while hidden.
-            </p>
-          )}
-          <form className="form" action={saveReview.bind(null, movie.id)}>
-            <label htmlFor="body">Review (20–5,000 characters)</label>
-            <textarea
-              name="body"
-              id="body"
-              required
-              minLength={20}
-              maxLength={5000}
-              defaultValue={ownReview?.body ?? ""}
-            />
-            <label className="checkbox">
-              <input name="spoilers" type="checkbox" defaultChecked={ownReview?.containsSpoilers ?? false} />
-              Contains spoilers
-            </label>
-            <button>{ownReview ? "Update review" : "Publish review"}</button>
-          </form>
+    <div className="filmPage">
+      {query.notice && notices[query.notice] && (
+        <div className="filmNotice">
+          <p className="notice" role="status">{notices[query.notice]}</p>
         </div>
       )}
-      {editorialReviews.length > 0 && (
-        <section className="panel">
-          <h2>Editorial reviews ({editorialReviews.length})</h2>
-          {editorialReviews.map((review) => (
-            <p key={review.id} className="review">
-              <Link href={`/reviews/${review.slug}`}>
-                <strong>{review.title}</strong>
-              </Link>{" "}
-              · @{review.author.handle}
-              {review.score !== null ? ` · ${review.score}/10 editorial` : ""}
-            </p>
-          ))}
-        </section>
-      )}
-      <section className="panel">
-        <h2>Community reviews ({movie.reviewCount})</h2>
-        {publicReviews.length === 0 && <p className="muted">Be the first to write a public review.</p>}
-        {movie.reviewCount > publicReviews.length && (
-          <p className="muted">Showing the {publicReviews.length} most recent reviews.</p>
+
+      <section className={`filmHero${backdrop ? "" : " filmHeroPlain"}`} aria-labelledby="film-title">
+        {backdrop && (
+          <Image src={backdrop} alt="" fill priority sizes="100vw" className="filmHeroImage" style={{ objectFit: "cover" }} />
         )}
-        {publicReviews.map((review) => (
-          <article className="review" key={review.id}>
-            <strong>
-              <Link href={`/members/${review.user.handle}`}>@{review.user.handle}</Link>
-            </strong>
-            <span className="muted"> · {review.createdAt.toLocaleDateString("en-CA")}</span>
-            {review.containsSpoilers ? (
-              <details>
-                <summary>Contains spoilers — reveal review</summary>
-                <p>{review.body}</p>
-              </details>
-            ) : (
-              <p>{review.body}</p>
-            )}
-            <ReviewFeedbackControls
-              reviewId={review.id}
-              helpfulCount={review._count.helpfulVotes}
-              isHelpful={review.helpfulVotes.length > 0}
-              alreadyReported={review.reports.length > 0}
-              viewerId={user?.id ?? null}
-              authorId={review.userId}
-              origin="MOVIE"
-            />
-          </article>
-        ))}
-      </section>
-      {related.length > 0 && (
-        <section className="discoverySection">
-          <div className="discoverySectionHeader">
-            <div>
-              <h2>More films like this</h2>
-              <p className="muted">
-                Ranked by shared genres, original language and release period. Catalogue films only.
-              </p>
+        <div className="filmHeroShade" aria-hidden="true" />
+        <div className="filmHeroInner">
+          <Link className="filmBack" href="/movies">← All films</Link>
+          <p className="filmHeroMeta">
+            {movie.genres.length > 0 && <span className="filmHeroGenres">{movie.genres.join(" · ")}</span>}
+            <span>{[movie.releaseYear || null, runtime, language].filter(Boolean).join(" · ")}</span>
+          </p>
+          <h1 id="film-title" className="filmTitle">{movie.title}</h1>
+          {movie.director && <p className="filmDirector">Directed by {movie.director}</p>}
+          {movie.tagline && <p className="filmTagline"><em>{movie.tagline}</em></p>}
+          <p className="filmSynopsis">{movie.synopsis}</p>
+          <div className="filmHeroActions">
+            <div className="filmScore">
+              <ScoreRing value={score.kind === "none" ? null : score.value} />
+              <div className="filmScoreText">
+                <strong>FRAMEWISE score</strong>
+                <span>{scoreSources(score)}</span>
+                {noScoreText(score) && <span>{noScoreText(score)}</span>}
+              </div>
             </div>
-            <Link href={`/movies?genre=${encodeURIComponent(movie.genres[0])}`}>Explore genre →</Link>
-          </div>
-          <div className="grid mediaRail relatedRail">
-            {related.map(({ movie: relatedMovie, reason }) => (
-              <div className="relatedCompare" key={relatedMovie.id}>
-                <MovieCard movie={relatedMovie} subtitle={`Shared: ${reason}`} />
-                <Link
-                  className="compareRelatedLink"
-                  href={`/compare?film=${encodeURIComponent(movie.slug)}&film=${encodeURIComponent(relatedMovie.slug)}`}
+            <div className="filmButtons">
+              <Link className="button filmRate" href={rateHref}>
+                <SiteIcon name="star" size={18} />
+                {user ? "Rate it" : "Sign in to rate"}
+              </Link>
+              {user ? (
+                <form action={setWatchlist.bind(null, movie.id, saved ? "REMOVE" : "ADD", "MOVIE")}>
+                  <button className="filmGhostButton" type="submit">
+                    <SiteIcon name="bookmark" size={18} />
+                    {saved ? "Remove from watchlist" : "Add to watchlist"}
+                  </button>
+                </form>
+              ) : (
+                <Link className="filmGhostButton" href="/login" aria-label="Sign in to add to your watchlist">
+                  <SiteIcon name="bookmark" size={18} />
+                  Watchlist
+                </Link>
+              )}
+              {trailer && (
+                <a
+                  className="filmGhostButton"
+                  href={`https://www.youtube.com/watch?v=${trailer.key}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  Compare with {relatedMovie.title}
+                  <SiteIcon name="play" size={16} />
+                  Trailer <span className="srOnly">(opens YouTube)</span>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="filmBody">
+        <aside className="filmAside" aria-label="About the film">
+          <MoviePoster title={movie.title} url={movie.posterUrl} detail />
+          <div className="scoreComparison">
+            <div className="ratingBox filmSideScore filmSideScoreCritic" data-score="critic">
+              <span className="filmSideLabel">Critic</span>
+              <strong className={criticScore.mean !== null ? "score filmSideNumber" : "score filmSideNone"}>
+                {criticScore.mean !== null ? <>{formatScore(criticScore.mean)}<span className="filmSideOutOf">/10</span></> : "Not yet rated"}
+              </strong>
+              <span className="muted">{criticScore.count === 1 ? "1 critic review" : `${criticScore.count} critic reviews`}</span>
+            </div>
+            <div className="ratingBox filmSideScore" data-score="members">
+              <span className="filmSideLabel">Members</span>
+              <strong className={memberScore.mean !== null ? "score filmSideNumber" : "score filmSideNone"}>
+                {memberScore.mean !== null ? <>{formatScore(memberScore.mean, true)}<span className="filmSideOutOf">/10</span></> : "Not yet rated"}
+              </strong>
+              <span className="muted">from {memberScore.count.toLocaleString("en-US")} {memberScore.count === 1 ? "rating" : "ratings"}</span>
+            </div>
+          </div>
+          <dl className="filmFacts">
+            {movie.director && <><dt>Director</dt><dd>{movie.director}</dd></>}
+            {movie.releaseYear > 0 && <><dt>Released</dt><dd>{movie.releaseYear}</dd></>}
+            {runtime && <><dt>Runtime</dt><dd>{runtime}</dd></>}
+            {language && <><dt>Language</dt><dd>{language}</dd></>}
+            {countries.length > 0 && <><dt>{countries.length === 1 ? "Country" : "Countries"}</dt><dd>{countries.join(", ")}</dd></>}
+            <dt>Judged as</dt><dd>{lensLabel(think.lens)}</dd>
+          </dl>
+        </aside>
+
+        <div className="filmMain">
+          {verdict ? (
+            <section className="filmVerdict" aria-labelledby="verdict-heading">
+              <p className="eyebrow" id="verdict-heading">
+                The critic&apos;s verdict{verdict.score !== null ? ` · ${verdict.score} out of 10` : ""}
+              </p>
+              <h2 className="filmVerdictTitle">{verdict.title}</h2>
+              <p className="filmVerdictText">{verdict.excerpt}</p>
+              <div className="filmVerdictBy">
+                <MemberAvatar handle={verdict.author.handle} name={verdict.author.displayName} url={verdict.author.avatarUrl} />
+                <div className="reviewCardWho">
+                  <span className="reviewCardName">
+                    <Link href={`/authors/${verdict.author.handle}`}>{verdict.author.displayName ?? `@${verdict.author.handle}`}</Link>
+                    <BadgeChip badge={{ key: "critic", name: "FRAMEWISE critic" }} small />
+                  </span>
+                  {verdict.publishAt && <span className="muted">{longDate(verdict.publishAt)}</span>}
+                </div>
+                <Link className="arrowLink" href={`/reviews/${verdict.slug}`}>
+                  Read the full critique <SiteIcon name="arrow" size={18} />
                 </Link>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
-      {external?.recommendations?.results && external.recommendations.results.length > 0 && (
-        <p className="muted attributionText">
-          For more film recommendations, browse the <Link href="/discover/world">world cinema collection</Link>.
-        </p>
-      )}
+            </section>
+          ) : (
+            <p className="filmNoVerdict muted">No FRAMEWISE critic has reviewed this film yet. Members&apos; ratings and answers are below.</p>
+          )}
+
+          <FilmKeyPoints
+            slug={movie.slug}
+            lens={think.lens}
+            lenses={think.lenses}
+            groups={think.groups}
+            summary={think.summary}
+            expectations={think.expectations}
+            quotes={think.quotes}
+            memberRatings={movie.ratingCount}
+            hasCritic={Boolean(think.critic)}
+            rateHref={rateHref}
+          />
+
+          <FilmReviews
+            slug={movie.slug}
+            lens={lensParam}
+            tab={tab}
+            show={show}
+            members={members}
+            critics={critics}
+            viewerId={user?.id ?? null}
+            rateHref={rateHref}
+          />
+
+          {user && (
+            <section className="filmSection filmYours" id="rate" aria-labelledby="rate-heading">
+              <h2 id="rate-heading">Your rating and review</h2>
+              <form className="form" action={rateMovie.bind(null, movie.id)}>
+                <label htmlFor="score">Score from 1 to 10</label>
+                <select name="score" id="score" defaultValue={ownRating?.score ?? ""} required>
+                  <option value="" disabled>
+                    Choose a rating
+                  </option>
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>
+                      {i + 1}/10
+                    </option>
+                  ))}
+                </select>
+                <button>Save rating</button>
+              </form>
+              <h3>Your review</h3>
+              {ownReview?.status === "HIDDEN" && (
+                <p className="notice" role="status">
+                  Your review is hidden by moderation. Editing cannot restore it. Its rating remains excluded from public
+                  scores while hidden.
+                </p>
+              )}
+              <form className="form" action={saveReview.bind(null, movie.id)}>
+                <label htmlFor="body">Review (20–5,000 characters)</label>
+                <textarea
+                  name="body"
+                  id="body"
+                  required
+                  minLength={20}
+                  maxLength={5000}
+                  defaultValue={ownReview?.body ?? ""}
+                />
+                <label className="checkbox">
+                  <input name="spoilers" type="checkbox" defaultChecked={ownReview?.containsSpoilers ?? false} />
+                  Contains spoilers
+                </label>
+                <button>{ownReview ? "Update review" : "Publish review"}</button>
+              </form>
+            </section>
+          )}
+
+          {cast.length > 0 && (
+            <section className="filmSection" aria-labelledby="cast-heading">
+              <h2 id="cast-heading">Cast &amp; characters</h2>
+              <div className="castGrid">
+                {cast.slice(0, 12).map((person, i) => {
+                  const portrait = tmdbImageUrl(person.profilePath, "w185");
+                  const content = (
+                    <>
+                      {portrait ? (
+                        <Image src={portrait} alt="" width={100} height={150} />
+                      ) : (
+                        <div className="castPlaceholder" aria-hidden="true">
+                          {person.name.slice(0, 1)}
+                        </div>
+                      )}
+                      <div>
+                        <strong>{person.name}</strong>
+                        {person.character && <p className="muted">{person.character}</p>}
+                      </div>
+                    </>
+                  );
+                  return person.id ? (
+                    <Link key={`${person.id}-${i}`} className="castPerson" href={`/people/${person.id}`}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <div key={`${person.name}-${i}`} className="castPerson">
+                      {content}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      <div className="filmWide">
+        <MoreVerdicts verdicts={verdicts} />
+
+        {related.length > 0 && (
+          <section className="filmSection" aria-labelledby="related-heading">
+            <div className="filmSectionHead">
+              <div>
+                <h2 id="related-heading">More films like this</h2>
+                <p className="muted">
+                  Ranked by shared genres, original language and release period. Catalogue films only.
+                </p>
+              </div>
+              <Link className="arrowLink" href={`/movies?genre=${encodeURIComponent(movie.genres[0])}`}>
+                Explore genre <SiteIcon name="arrow" size={18} />
+              </Link>
+            </div>
+            <div className="grid mediaRail relatedRail">
+              {related.map(({ movie: relatedMovie, reason }) => (
+                <div className="relatedCompare" key={relatedMovie.id}>
+                  <MovieCard movie={relatedMovie} subtitle={`Shared: ${reason}`} />
+                  <Link
+                    className="compareRelatedLink"
+                    href={`/compare?film=${encodeURIComponent(movie.slug)}&film=${encodeURIComponent(relatedMovie.slug)}`}
+                  >
+                    Compare with {relatedMovie.title}
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {movie.tmdbId && (
+          <p className="muted attributionText">
+            Metadata:{" "}
+            <a href={`https://www.themoviedb.org/movie/${movie.tmdbId}`} target="_blank" rel="noopener noreferrer">
+              TMDB
+            </a>
+            . Scores, answers and reviews belong to FRAMEWISE.
+          </p>
+        )}
+        {external?.recommendations?.results && external.recommendations.results.length > 0 && (
+          <p className="muted attributionText">
+            For more film recommendations, browse the <Link href="/discover/world">world cinema collection</Link>.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

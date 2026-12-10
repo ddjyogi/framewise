@@ -6,12 +6,10 @@ import { createFilm } from "./support/films";
 const originalReview = "An exceptionally thoughtful film about language, grief, and difficult choices.";
 const editedReview = "On a second viewing I found the performances even more affecting and nuanced.";
 
-// M3 renders separate community and editorial ratings. Target the labeled score,
-// not every ".detail .score" element, which would violate Playwright strict mode.
+// The film page shows the members' and the critic's scores separately (Step 2.3 side column).
+// Target the labelled score, not every ".score" element, which would violate Playwright strict mode.
 function displayedScore(page: Page, audience: "community" | "editorial") {
-  return page.locator(".scoreComparison .ratingBox")
-    .filter({ hasText: `FRAMEWISE ${audience} ·` })
-    .locator(".score");
+  return page.locator(`.scoreComparison [data-score="${audience === "community" ? "members" : "critic"}"] .score`);
 }
 
 function newAccount() {
@@ -153,7 +151,7 @@ test("moderation hides a review and its rating; editing cannot restore it", asyn
     }).toEqual({ status: "HIDDEN", body: editedReview });
     await expect(displayedScore(authorPage, "community")).toHaveText("Not yet rated");
     await expect(displayedScore(authorPage, "editorial")).toHaveText("Not yet rated");
-    await expect(authorPage.getByRole("heading", { name: "Community reviews (0)" })).toBeVisible();
+    await expect(authorPage.getByRole("link", { name: "Members · 0" })).toBeVisible();
   } finally {
     await prisma.$disconnect();
     await authorContext.close();

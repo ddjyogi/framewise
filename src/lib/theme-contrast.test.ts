@@ -24,6 +24,16 @@ function rgb(value: string): [number, number, number] {
   return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) as [number, number, number];
 }
 
+/** A see-through colour as it looks over a solid one. */
+function over(value: string, base: string): string {
+  const m = value.match(/^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/);
+  if (!m) return value;
+  const [r, g, b, a] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  const [br, bg, bb] = rgb(base);
+  const mix = (c: number, d: number) => Math.round(c * a + d * (1 - a)).toString(16).padStart(2, "0");
+  return `#${mix(r, br)}${mix(g, bg)}${mix(b, bb)}`;
+}
+
 function luminance([r, g, b]: [number, number, number]) {
   const f = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
@@ -50,6 +60,20 @@ describe.each(Object.entries(themes))("%s theme contrast", (_name, t) => {
       expect(contrast(t["--field-line"], t[surface])).toBeGreaterThanOrEqual(3);
       expect(contrast(t["--focus"], t[surface])).toBeGreaterThanOrEqual(3);
     }
+  });
+  it.each(["critic", "helpful", "reviewer", "specialist", "founding", "safe"])("the %s badge is readable on the page and on panels", (badge) => {
+    for (const surface of ["--bg", "--panel"]) {
+      expect(contrast(t[`--badge-${badge}-fg`], over(t[`--badge-${badge}-bg`], t[surface]))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it.each(["loved", "divided", "nope"])("the %s chip is readable on the page and on panels", (tone) => {
+    for (const surface of ["--bg", "--panel"]) {
+      expect(contrast(t[`--${tone}`], over(t[`--${tone}-soft`], t[surface]))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("score chips on pictures and the spoiler button are readable", () => {
+    expect(contrast(t["--chip-fg"], t["--chip-bg"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["--bg"], t["--ink"])).toBeGreaterThanOrEqual(4.5);
   });
   it("notices are readable", () => {
     if (t["--notice-bg"].startsWith("#")) expect(contrast(t["--notice-ink"], t["--notice-bg"])).toBeGreaterThanOrEqual(4.5);

@@ -5,7 +5,8 @@ import { canModerateRole } from "./permissions";
 export type IconName =
   | "search" | "chevron" | "film" | "book" | "compass" | "pen" | "bookmark" | "shelf"
   | "star" | "chart" | "user" | "settings" | "logout" | "shield" | "flag" | "import"
-  | "award" | "home" | "grid" | "sparkle" | "library";
+  | "award" | "home" | "grid" | "sparkle" | "library"
+  | "heart" | "split" | "thumb" | "thumbDown" | "bolt" | "play" | "arrow" | "check" | "eye";
 
 export type NavItem = {
   href: string;

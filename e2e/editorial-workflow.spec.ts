@@ -70,8 +70,8 @@ test("editorial: contributor submits, editor requests changes, approves, publish
     await expect(authorPage.getByRole("heading", { name: `A considered review of ${id}` })).toBeVisible();
     await expect(authorPage.getByText("9/10")).toBeVisible();
     await authorPage.goto(`/movies/${movie.slug}`);
-    await expect(authorPage.getByText("FRAMEWISE editorial · 1 published critic scores")).toBeVisible();
-    await expect(authorPage.getByText("FRAMEWISE community · 0 eligible ratings")).toBeVisible();
+    await expect(authorPage.locator('.scoreComparison [data-score="critic"]')).toContainText("1 critic review");
+    await expect(authorPage.locator('.scoreComparison [data-score="members"]')).toContainText("from 0 ratings");
     const existingMovieId = (await db.work.findUniqueOrThrow({ where: { id: movie.id } })).id;
     expect(existingMovieId).toBe(movie.id);
     await editorPage.goto(articleUrl);
