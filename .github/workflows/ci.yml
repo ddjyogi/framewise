@@ -1,0 +1,57 @@
+# FRAMEWISE checks on every push to main and every pull request.
+# Fast checks only: no database or browser. The browser tests (npm run test:e2e)
+# still run on Yogi's machine before each commit, as in docs/milestones.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Placeholders so the build can load its settings. CI never connects to a database.
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/framewise_ci
+      SESSION_SECRET: ci-only-placeholder-not-a-secret-0123456789abcdef0123456789
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exactly what package-lock.json lists
+        run: npm ci
+
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Ops tests
+        run: npm run ops:test
+
+      - name: Build
+        run: npm run build
+
+      - name: No critical advisories in what ships
+        run: npm audit --omit=dev --audit-level=critical
