@@ -24,7 +24,8 @@ type Props = {
   members: { total: number; ranked: number; reviews: MemberReview[] };
   critics: CriticReview[];
   viewerId: string | null;
-  rateHref: string;
+  /** Where "Write a review" goes for this visitor. */
+  reviewHref: string;
 };
 
 const CRITIC_BADGE = { key: "critic" as const, name: "FRAMEWISE critic" };
@@ -104,7 +105,7 @@ function CriticReviewCard({ review }: { review: CriticReview }) {
 }
 
 /** Reviews, with Members and Critic tabs as links so they work without scripts and can be shared. */
-export function FilmReviews({ slug, lens, tab, show, members, critics, viewerId, rateHref }: Props) {
+export function FilmReviews({ slug, lens, tab, show, members, critics, viewerId, reviewHref }: Props) {
   const remaining = Math.min(members.total, members.ranked) - members.reviews.length;
   return (
     <section className="filmSection" id="reviews" aria-labelledby="reviews-heading">
@@ -123,7 +124,7 @@ export function FilmReviews({ slug, lens, tab, show, members, critics, viewerId,
           {members.reviews.length === 0 ? (
             <div className="filmEmpty">
               <p><strong>No member reviews yet.</strong> Be the first to say what you thought.</p>
-              <Link className="button" href={rateHref}>Write a review</Link>
+              <Link className="button" href={reviewHref}>Write a review</Link>
             </div>
           ) : (
             members.reviews.map((review) => <MemberReviewCard key={review.id} review={review} viewerId={viewerId} />)

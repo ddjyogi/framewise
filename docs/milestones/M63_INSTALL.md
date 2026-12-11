@@ -7,8 +7,9 @@ Windows before the next is committed.
 |---|---|---|
 | 1 | Look and feel: Dark and Light themes, theme switch, Inter font, new header | done: Windows run passed 2026-12-10 (241 unit, 65 browser tests, build) |
 | 2 | Film page | done: Windows run passed 2026-12-10 (276 unit, 72 browser tests, build) |
-| 3 | Rating flow (desktop and phone) | |
-| 4 | Homepage and genre lens, profile badges, "How scores work", Studio critic answers, low-data states | |
+| 3 | Rating flow (desktop and phone) | done: Windows run passed 2026-12-11 (287 unit, 83 browser tests, build) |
+| 4a | Studio critic answers | done: Windows run passed 2026-12-11 (with part 3) |
+| 4 | Homepage and genre lens, profile badges, "How scores work", low-data states | |
 
 ## Security update: Next.js 15.5.29 (between parts 2 and 3) — done: Windows run passed 2026-12-10
 
@@ -159,3 +160,82 @@ desktop and phone); build succeeds. `npm run ops:test` is unchanged (35 passed, 
 `npm run dev`, then open a film that has ratings and reviews, in Dark and in Light, on a wide
 window and a narrow one. Try "See the full breakdown", the Critic tab, a spoiler, and a film
 nobody has rated yet.
+
+## Part 3 — the rating flow
+
+**Starting baseline:** `4ad95ab` (part 2, the Next.js update and the GitHub checks). **No migration
+and no new package in this part.**
+
+### What changed, in plain words
+
+| Piece | What it does | Where |
+|---|---|---|
+| The flow | Its own address, `/movies/<film>/rate`, drawn as the approved card over the blurred film still (a bottom sheet on phones). Every step is a plain form, so it works before the page's scripts load; Back, reload and Close behave as expected. Visitors are sent to sign in. | `src/app/movies/[slug]/rate/page.tsx`, `src/app/rate-actions.ts` |
+| 1. How was it? | Tap 1–10; the word for it appears ("8 · Very good") by style rules alone; **Save my rating** is a complete rating. | same |
+| 2. Your 8 is in. | The offer: answer the quick questions, write a review, or "Not now". Films with several genres get "Judge it as" (saved as the rating's lens). | same |
+| 3. One question at a time | The lens's questions with progress dots: Loved it / Mixed / Didn't work, an optional one-line note (140 characters) with a spoiler tick box, Skip or Next. "Next" with nothing chosen moves on like Skip. Earlier answers and notes are filled in when you come back. | same |
+| Last question (**new, not in the approved design**) | "How did it compare with what you expected?" Better / About what I expected / Worse. The film page's "met or beat expectations" line needs it. | `src/lib/rate-flow.ts` |
+| 4. Your answers are live. | Your answers as chips, and a ring showing the badge you are closest to with how many steps are left ("5 more reviews and you earn Reviewer · 5."). | same |
+| Rate a film (header) | For signed-in members on wide screens: "Which film did you watch?" with search, your unrated watchlist and recently added films. | `src/app/rate/page.tsx`, `src/components/site-header.tsx` |
+| Film page | "Rate it" opens the flow ("You rated it 8 · Change" once rated). The old score drop-down is gone: "Your rating and review" now shows your score, your answers and links to change them; the review form stays. | `src/app/movies/[slug]/page.tsx` |
+| Header fit | The search box shrinks first when the header is full; below 1280 px the handle beside the avatar is hidden visually (still spoken as "Account menu for @handle", which also fixes the old screen-reader name below 1080 px); "Rate a film" hides below 1080 px. Checked for an admin with a long handle from 800 to 1600 px. | `src/app/theme.css` |
+
+`e2e/member-journey.spec.ts` now rates through the flow instead of the old drop-down.
+
+### Run the checks
+
+Stop `npm run dev`, then:
+
+```powershell
+cd C:\projects\framewise
+npm run typecheck
+npm test
+.\scripts\prepare-e2e.ps1
+npm run test:e2e
+npm run build
+```
+
+Expected: unit tests **287 passed** (was 276); browser tests **78 passed** (was 72: the new
+`e2e/rate-flow.spec.ts` adds 6, including the whole flow with scripts off and WCAG scans of every
+step in both themes on desktop and phone); build succeeds and lists `/movies/[slug]/rate` and `/rate`.
+
+### Look at it
+
+`npm run dev`, sign in, then rate a film from its page and another from **Rate a film** in the
+header. Try a film with two genres, skip a question, come back to edit, and do it on a narrow window.
+
+## Part 4a — critic answers in Studio
+
+**Starting baseline:** part 3. **No migration and no new package**: the table, the save action and
+its checks already existed from M6.2; this adds the screen.
+
+### What changed, in plain words
+
+| Piece | What it does | Where |
+|---|---|---|
+| Your answers for the film page | In the Studio editor, for a critic review of a film: the film's genre questions, each with Loved it / Mixed / Didn't work / Leave out, and an optional one-line note (140 characters, kept only with an answer). One **Save answers** button. A plain form, so it works before the page's scripts load. | `src/components/critic-answers.tsx`, `src/app/studio/articles/[id]/page.tsx` |
+| Judge it as | Films with several genres get links to switch the questions. Topics two genres share (Story, Performances) keep their answer; before saving, a note names the answers the new genre doesn't ask about and that saving removes. | same |
+| Who can change them | Only the author, and only while the review is a draft or has changes requested (the same rule as the text). Editors, and the author once it is submitted, see the answers read-only, in the genre's order. | same; rule in `src/app/studio/actions.ts` |
+| On the film page | Nothing shows until the review is published. Then a topic with too few member answers is grouped by the critic's answer and labelled "Critic: loved", with the critic's note; other topics say whether the critic agrees. Every save is in the review's audit events. | `src/lib/key-points-data.ts` (unchanged) |
+
+### Test timing fixes (after Yogi's run on 2026-12-11)
+
+Three browser tests failed on Windows because the development test server answered slowly, not
+because a page was wrong: the traces show the server's reply still pending when the 5-second wait
+ran out (the first visit to `/rate`, and two sign-ups), and the editorial workflow test (about 25
+page loads) passed its 60-second limit. Now: every sign-up and sign-in helper waits up to 20 seconds
+for the redirect (as the newer tests already did), the Rate a film test waits up to 30 seconds for
+`/rate` to compile on its first visit, and the editorial workflow test has 120 seconds. No page code changed.
+
+### Run the checks
+
+Same commands as part 3. Expected: unit tests **287 passed** (unchanged: the save rules were already
+tested); browser tests **83 passed** (was 78: the new `e2e/critic-answers.spec.ts` adds 5: saving and
+what the film page shows before and after publishing, switching genre, the editor's read-only view,
+and WCAG scans in both themes on desktop and phone); build succeeds.
+
+### Look at it
+
+`npm run dev`, sign in as a contributor, open a draft review of a film with two genres in Studio,
+answer a few questions, switch genre, save, then publish it through the usual workflow and open the
+film page.

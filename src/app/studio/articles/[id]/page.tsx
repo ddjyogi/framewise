@@ -8,7 +8,9 @@ import { ArticleContent } from "@/components/article-content";
 import { PublicationTimeField } from "@/components/publication-time-field";
 import { addEditorialMedia } from "../../actions";
 import { EditorialForm } from "@/components/editorial-form";
-import { saveEditorial, transitionEditorial } from "../../actions";
+import { saveEditorial, saveEditorialAspects, transitionEditorial } from "../../actions";
+import { CriticAnswers } from "@/components/critic-answers";
+import { isLensKey, lensesForGenres, resolveLens } from "@/lib/genre-questions";
 
 const messages: Record<string, string> = {
   created: "Draft created.",
@@ -26,6 +28,8 @@ const messages: Record<string, string> = {
   "invalid-media": "Choose an approved HTTPS image or YouTube URL with descriptive text.",
   "media-added": "Media added to the article library. Insert its token in your draft and save.",
   "media-limit": "The 50 media-item limit has been reached.",
+  "aspects-saved": "Your answers for the film page are saved.",
+  "invalid-aspects": "Those answers couldn't be saved. Check the genre and the choices, then try again.",
 };
 
 export default async function EditorialWorkspace({
@@ -33,18 +37,19 @@ export default async function EditorialWorkspace({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; lens?: string }>;
 }) {
   const user = await currentUser();
   if (!user || !canWriteEditorial(user.role)) notFound();
   const { id } = await params;
-  const { notice } = await searchParams;
+  const { notice, lens: lensParam } = await searchParams;
   const article = await db.editorialArticle.findUnique({
     where: { id },
     include: {
       author: { select: { handle: true } },
       editor: { select: { handle: true } },
-      work: { select: { title: true, slug: true, releaseYear: true } },
+      work: { select: { title: true, slug: true, releaseYear: true, genres: true, mediaType: true } },
+      aspectAnswers: { select: { aspect: true, verdict: true, note: true } },
       media: { orderBy: { createdAt: "asc" } },
       revisions: { orderBy: { version: "desc" }, take: 20 },
       events: { orderBy: { createdAt: "desc" }, take: 30, include: { actor: { select: { handle: true } } } },
@@ -65,6 +70,10 @@ export default async function EditorialWorkspace({
   if (canSave && article.workId && !movies.some((movie) => movie.id === article.workId) && article.work) {
     movies.push({ id: article.workId, title: article.work.title, releaseYear: article.work.releaseYear });
   }
+  // Critic answers: reviews of a film only. The lens shown can be switched with ?lens= before saving.
+  const film = article.type === "REVIEW" && article.work?.mediaType === "FILM" ? article.work : null;
+  const savedLens = film && article.lens && isLensKey(article.lens) ? resolveLens(film.genres, article.lens) : null;
+  const answerLens = film ? resolveLens(film.genres, canSave && lensParam ? lensParam : article.lens) : null;
 
   return (
     <div className="container">
@@ -113,6 +122,23 @@ export default async function EditorialWorkspace({
           <ArticleContent body={article.body} media={article.media} />
           {article.score !== null && <p className="score">Editorial score: {article.score}/10</p>}
         </section>
+      )}
+
+      {film && answerLens && (canSave || article.aspectAnswers.length > 0 || editor) && (
+        <CriticAnswers
+          articleId={article.id}
+          filmTitle={film.title}
+          lens={answerLens}
+          lenses={lensesForGenres(film.genres)}
+          savedLens={savedLens}
+          answers={article.aspectAnswers}
+          editable={canSave}
+          published={article.status === "PUBLISHED"}
+          action={canSave ? saveEditorialAspects.bind(null, id) : undefined}
+        />
+      )}
+      {canSave && article.type === "REVIEW" && !film && (
+        <p className="muted">Link this review to a film above to answer the film&apos;s genre questions.</p>
       )}
 
       {canSave && (

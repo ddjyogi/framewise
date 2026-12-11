@@ -13,7 +13,7 @@ async function signup(page: Page, details: ReturnType<typeof account>) {
   await page.getByRole("textbox", { name: "Handle" }).fill(details.handle);
   await page.getByLabel(/Password/).fill(details.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+  await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
 }
 async function sampleBook(db: PrismaClient) {
   const suffix = randomUUID().slice(0, 11);

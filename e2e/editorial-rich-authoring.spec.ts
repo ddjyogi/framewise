@@ -13,7 +13,7 @@ async function signup(page: Page, user: ReturnType<typeof account>) {
   await page.getByRole("textbox", { name: "Handle" }).fill(user.handle);
   await page.getByLabel(/Password/).fill(user.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+  await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
 }
 async function createReview(page: Page, movieLabel: string, id: string) {
   await page.goto("/studio/new");

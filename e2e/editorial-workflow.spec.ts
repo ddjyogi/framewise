@@ -13,7 +13,7 @@ async function signup(page: Page, user: ReturnType<typeof account>) {
   await page.getByRole("textbox", { name: "Handle" }).fill(user.handle);
   await page.getByLabel(/Password/).fill(user.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+  await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
 }
 async function enterArticle(page: Page, movieTitle: string, suffix: string) {
   await page.goto("/studio/new");
@@ -28,6 +28,8 @@ async function enterArticle(page: Page, movieTitle: string, suffix: string) {
 }
 
 test("editorial: contributor submits, editor requests changes, approves, publishes and archives", async ({ browser }) => {
+  // About 25 page loads by three people; on the development test server this runs close to the default 60 s.
+  test.setTimeout(120_000);
   const db = new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL! } } });
   const author = account(), editor = account();
   const id = randomUUID().slice(0, 8);

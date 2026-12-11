@@ -32,6 +32,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
 };
 
 export function SiteIcon({ name, size = 18 }: { name: IconName; size?: number }) {

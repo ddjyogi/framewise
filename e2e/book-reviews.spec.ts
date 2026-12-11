@@ -15,7 +15,7 @@ async function signup(page: Page, details: ReturnType<typeof account>) {
   await page.getByRole("textbox", { name: "Handle" }).fill(details.handle);
   await page.getByLabel(/Password/).fill(details.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+  await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
 }
 
 test("M5.0: member rates and reviews a book, manages private shelf, and keeps data after sign-in", async ({ page }) => {
@@ -55,7 +55,7 @@ test("M5.0: member rates and reviews a book, manages private shelf, and keeps da
     await page.getByRole("textbox", { name: "Email" }).fill(reader.email);
     await page.getByLabel("Password").fill(reader.password);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+    await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-in can be slow while the test server compiles
     await page.goto(`/books/${book.slug}`);
     await expect(page.getByLabel("Score from 1 to 10")).toHaveValue("8");
     await expect(page.getByRole("textbox", { name: /Book review/ })).toHaveValue(reviewText);

@@ -34,7 +34,7 @@ test("M5.1: lookup avoids duplicate editions, and manual ISBN-10 creates one att
     await page.getByRole("textbox", { name: "Handle" }).fill(handle);
     await page.getByLabel(/Password/).fill(password);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+    await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
     await prisma.user.update({ where: { email }, data: { role: "ADMIN" } });
 
     await page.goto(`/admin/books?isbn=${existingIsbn}`);

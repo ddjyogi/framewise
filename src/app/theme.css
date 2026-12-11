@@ -217,6 +217,25 @@ nav.siteNav { height: 76px; gap: 6px; }
   font: 14px var(--font-ui);
 }
 .siteSearch input::placeholder { color: var(--top-muted); opacity: 1; }
+/* The search box gives way first when the header is full (Rate a film, Studio menu, long handles). */
+.siteSearch { flex: 0 1 280px; min-width: 170px; }
+.siteSearch input { width: 100%; }
+@media (max-width: 1280px) {
+  .siteSearch kbd { display: none; }
+  .siteSearch input { padding-right: 14px; }
+  /* Avatar only; the handle stays in the menu's spoken name ("Account menu for @handle"). */
+  .siteHandle {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.siteHandle { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .siteSearch input:focus { border-color: var(--lime); }
 .siteSearch kbd { font-family: var(--font-ui); color: var(--top-muted); border-color: var(--top-field-line); }
 .siteIconLink { color: var(--top-ink); }
@@ -758,6 +777,217 @@ nav.siteTabs { background: var(--panel); border-top-color: var(--line); }
   .filmWide { padding: 8px 16px 40px; gap: 40px; }
   .verdictCards { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Rating flow (Step 2.3 part 3): a card over the film's still, a bottom sheet on phones. */
+.ratePage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 77px);
+  padding: 40px 20px;
+  overflow: hidden;
+  background: #0b0d0f;
+}
+.rateBackdrop { filter: blur(2px); opacity: .45; }
+.rateShade { position: absolute; inset: 0; background: rgba(11, 13, 15, .55); }
+.rateCard {
+  position: relative;
+  width: min(640px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+}
+.rateCardHead { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.rateThumb { width: 36px; height: 54px; flex: none; border-radius: 4px; object-fit: cover; }
+.rateThumbBlank { display: grid; place-items: center; background: var(--surface-muted); color: var(--muted); font-weight: 800; }
+.rateFilm { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.rateFilm .muted { font-size: 13px; }
+.rateClose { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-muted); color: var(--ink); }
+.rateClose:hover { color: var(--ink); background: var(--accent-soft); }
+.rateError { margin: 16px 24px 0; padding: 10px 14px; border: 1px solid var(--error); border-radius: 8px; color: var(--error); font-weight: 600; }
+.rateBody { display: flex; flex-direction: column; gap: 20px; padding: 32px 40px; }
+.rateBody h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); line-height: 1.12; }
+.rateCenter { align-items: center; text-align: center; }
+.rateLead { max-width: 470px; margin: 0; color: var(--ink-2); font-size: 17px; }
+.rateSmall { margin: 0; font-size: 14px; }
+.rateBody fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+.rateScores { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rateScoreOption, .rateChoice, .rateLensOption { position: relative; display: block; }
+.rateScoreOption input, .rateChoice input, .rateLensOption input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rateScoreOption > span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--field-line);
+  border-radius: 8px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.rateScoreOption input:hover + span { border-color: var(--accent); }
+.rateScoreOption input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.rateScoreOption input:focus-visible + span, .rateChoice input:focus-visible + span, .rateLensOption input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.rateWord { min-height: 33px; margin: 0; color: var(--link); font-size: 22px; font-weight: 700; }
+.rateWord [data-n] { display: none; }
+.rateScoreStep:has(input:checked) .rateWordEmpty { display: none; }
+.rateScoreStep:has(input[value="1"]:checked) [data-n="1"], .rateScoreStep:has(input[value="2"]:checked) [data-n="2"],
+.rateScoreStep:has(input[value="3"]:checked) [data-n="3"], .rateScoreStep:has(input[value="4"]:checked) [data-n="4"],
+.rateScoreStep:has(input[value="5"]:checked) [data-n="5"], .rateScoreStep:has(input[value="6"]:checked) [data-n="6"],
+.rateScoreStep:has(input[value="7"]:checked) [data-n="7"], .rateScoreStep:has(input[value="8"]:checked) [data-n="8"],
+.rateScoreStep:has(input[value="9"]:checked) [data-n="9"], .rateScoreStep:has(input[value="10"]:checked) [data-n="10"] { display: inline; }
+.rateSave { min-width: 220px; padding: 14px 40px; font-size: 17px; font-weight: 800; }
+.rateScoreStep:not(:has(input:checked)) .rateSave { background: var(--surface-muted); color: var(--muted); }
+
+.rateTick { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--loved-soft); color: var(--loved); }
+.rateTick svg { stroke-width: 3; }
+.rateStart { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+.rateLens { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.rateLens legend { float: left; margin-right: 6px; color: var(--muted); font-size: 14px; }
+.rateLensOption > span { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border: 1px solid var(--field-line); border-radius: 999px; font-size: 14px; font-weight: 600; }
+.rateLensOption input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.rateActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.rateActions .button { display: inline-flex; align-items: center; justify-content: center; padding: 13px 24px; font-weight: 800; }
+.rateNotNow { color: var(--muted); font-weight: 600; text-decoration: underline; }
+.rateNotNow:hover { color: var(--ink); }
+
+.rateQuestion { gap: 20px; }
+.rateProgress { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
+.rateDots { display: flex; gap: 6px; }
+.rateDots span { width: 26px; height: 6px; border-radius: 3px; background: var(--surface-muted); }
+.rateDots .rateDotDone { background: var(--ink-2); }
+.rateDots .rateDotNow { background: var(--accent); }
+.rateHint { margin: 6px 0 0; }
+.rateChoices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rateChoice > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 18px 10px;
+  border: 2px solid var(--field-line);
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+}
+.rateChoicesWide .rateChoice > span { justify-content: center; min-height: 72px; font-size: 16px; }
+.rateChoice input:hover + span { border-color: var(--ink-2); }
+.rateChoice-loved input:checked + span { border-color: var(--loved); background: var(--loved-soft); color: var(--loved); }
+.rateChoice-divided input:checked + span { border-color: var(--divided); background: var(--divided-soft); color: var(--divided); }
+.rateChoice-nope input:checked + span { border-color: var(--nope); background: var(--nope-soft); color: var(--nope); }
+.rateNoteFields { display: flex; flex-direction: column; gap: 8px; }
+.rateNote { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
+.rateNote input { padding: 12px 14px; font-size: 16px; }
+.rateSpoiler { color: var(--muted); font-size: 14px; }
+.rateNav { display: flex; align-items: center; justify-content: space-between; }
+.rateSkip { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 700; }
+.rateSkip:hover { color: var(--ink); }
+.rateNav .button { padding: 13px 30px; font-weight: 800; }
+
+.rateBadge { position: relative; display: grid; place-items: center; width: 96px; height: 96px; }
+.rateBadge > svg { position: absolute; inset: 0; }
+.rateBadgeTrack { stroke: var(--surface-muted); }
+.rateBadgeArc { stroke: var(--accent); }
+.rateBadgeCore { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; }
+.rateBadge-specialist .rateBadgeCore { background: var(--badge-specialist-bg); color: var(--badge-specialist-fg); }
+.rateBadge-reviewer .rateBadgeCore { background: var(--badge-reviewer-bg); color: var(--badge-reviewer-fg); }
+.rateBadge-helpful .rateBadgeCore { background: var(--badge-helpful-bg); color: var(--badge-helpful-fg); }
+.rateChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rateChips .toneChip { font-size: 14px; padding: 4px 12px; }
+
+/* "Rate a film" in the header, and the page it opens. */
+.siteRate, .siteRate:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--lime);
+  color: var(--lime-ink);
+  white-space: nowrap;
+  box-shadow: none;
+}
+.siteRate:focus-visible { outline-color: var(--lime); }
+.ratePicker { max-width: 760px; }
+.ratePicker h1 { margin: 0 0 18px; font-size: clamp(30px, 4vw, 40px); }
+.ratePicker h2 { margin: 32px 0 10px; font-size: 22px; }
+.ratePickerSearch { position: relative; display: flex; gap: 10px; align-items: center; }
+.ratePickerSearch .siteIcon { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
+.ratePickerSearch input { flex: 1; min-height: 48px; padding: 0 14px 0 42px; font-size: 16px; }
+.rateList { display: flex; flex-direction: column; margin: 12px 0 0; padding: 0; list-style: none; }
+.rateListItem { display: flex; align-items: center; gap: 14px; padding: 12px 4px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.rateListItem:hover { color: var(--ink); background: var(--surface-muted); }
+.rateListPoster { width: 46px; height: 69px; flex: none; border-radius: 4px; object-fit: cover; }
+.rateListText { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.rateListText .muted { font-size: 13px; }
+.rateListAction { flex: none; color: var(--link); font-weight: 700; }
+.filmYourRating { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.filmYourRating p { margin: 0; font-size: 17px; }
+.filmYourRating .rateChips { justify-content: flex-start; }
+
+@media (max-width: 1080px) {
+  .siteRate { display: none; }
+}
+@media (max-width: 760px) {
+  /* The phone tab bar is fixed to the bottom; keep the sheet above it. */
+  .ratePage { align-items: flex-end; min-height: calc(100vh - 60px - 64px); padding: 0; }
+  .rateCard { width: 100%; border-radius: 22px 22px 0 0; border-bottom: 0; }
+  .rateCardQuestion { min-height: calc(100vh - 60px - 64px); border-radius: 0; }
+  .rateBody { padding: 22px 20px 28px; gap: 18px; }
+  .rateScores { display: grid; grid-template-columns: repeat(5, 52px); gap: 10px; }
+  .rateScoreOption > span { width: 52px; height: 52px; font-size: 18px; }
+  .rateSave { width: 100%; }
+  .rateActions { flex-direction: column; width: 100%; }
+  .rateActions .button { width: 100%; }
+  .rateChoices { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .rateChoice > span { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 16px 18px; font-size: 18px; }
+  .rateChoicesWide .rateChoice > span { min-height: 0; justify-content: flex-start; }
+  .rateDots { flex: 1; max-width: 60%; }
+  .rateDots span { flex: 1; width: auto; }
+  .ratePickerSearch { flex-wrap: wrap; }
+  .ratePickerSearch .button { width: 100%; }
+  .rateListAction { font-size: 14px; }
+}
+
+/* Studio: the critic's answers for the film page. */
+.criticAnswers .lensLinks { margin: 4px 0 12px; }
+.criticAnswersForm { gap: 14px; }
+.criticDrop { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--divided); border-radius: 8px; background: var(--divided-soft); color: var(--ink); }
+.criticQuestion { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.criticQuestion legend { padding: 0 6px; font-weight: 700; }
+.criticChoices { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.criticChoice { position: relative; display: block; }
+.criticChoice input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.criticChoice > span { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border: 1px solid var(--field-line); border-radius: 999px; font-size: 14px; font-weight: 600; }
+.criticChoice input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.criticChoice-loved input:checked + span { border-color: var(--loved); background: var(--loved-soft); color: var(--loved); }
+.criticChoice-divided input:checked + span { border-color: var(--divided); background: var(--divided-soft); color: var(--divided); }
+.criticChoice-nope input:checked + span { border-color: var(--nope); background: var(--nope-soft); color: var(--nope); }
+.criticChoice-none input:checked + span { border-color: var(--ink-2); background: var(--surface-muted); }
+.criticChoice input:checked + span { box-shadow: inset 0 0 0 1px currentColor; }
+.criticChoice-none input:checked + span { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.criticNote { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 14px; }
+.criticAnswerList { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.criticAnswerList li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Authentication and editorial surfaces */
 .authAlternative { margin-top: 20px; color: var(--muted); }

@@ -7,11 +7,13 @@ import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { filmInclude, filmWhere, storedScore, toFilm } from "@/lib/film";
 import { rankRelatedFilms } from "@/lib/compare";
-import { rateMovie, saveReview, setWatchlist } from "@/app/actions";
+import { saveReview, setWatchlist } from "@/app/actions";
 import { getTmdbMovieDetails, tmdbConfigured } from "@/lib/tmdb";
 import { castFor, parseStoredCast, pickTrailer, tmdbImageUrl } from "@/lib/tmdb-normalize";
 import { criticAverage, framewiseScore } from "@/lib/framewise-score";
-import { filmKeyPoints } from "@/lib/key-points-data";
+import { filmKeyPoints, myFilmAnswers } from "@/lib/key-points-data";
+import { answerChips, EXPECTATION_OPTIONS, scoreLabel, type Verdict } from "@/lib/rate-flow";
+import { resolveLens } from "@/lib/genre-questions";
 import { criticReviewsFor, moreVerdicts, rankedMemberReviews } from "@/lib/film-page-data";
 import {
   countryNames, formatRuntime, formatScore, languageName, lensLabel, longDate, noScoreText,
@@ -29,6 +31,7 @@ import { MoreVerdicts } from "@/components/film/more-verdicts";
 
 const notices: Record<string, string> = {
   "rating-saved": "Your rating has been saved.",
+  "answers-saved": "Your rating and answers have been saved.",
   "review-saved": "Your review has been saved.",
   "watchlist-added": "Added to your watchlist.",
   "watchlist-removed": "Removed from your watchlist.",
@@ -88,8 +91,8 @@ export default async function MovieDetail({
   const show = reviewsShown(query.show);
 
   // Totals are kept on the film by the database; only the reviews on screen are loaded in full.
-  const [ownRating, ownReview, saved, critics, think] = await Promise.all([
-    user ? db.rating.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
+  const [mine, ownReview, saved, critics, think] = await Promise.all([
+    user ? myFilmAnswers(user.id, movie.id) : null,
     user ? db.review.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
     user ? db.libraryEntry.findUnique({ where: { userId_workId: { userId: user.id, workId: movie.id } } }) : null,
     criticReviewsFor(movie.id),
@@ -135,7 +138,11 @@ export default async function MovieDetail({
   const runtime = formatRuntime(movie.runtimeMinutes);
   const language = languageName(movie.originalLanguage);
   const countries = countryNames(movie.originCountries);
-  const rateHref = user ? "#rate" : "/login";
+  const ownRating = mine?.rating ?? null;
+  const rateHref = user ? `/movies/${movie.slug}/rate` : "/login";
+  const reviewHref = user ? "#review" : "/login";
+  const myChips = mine && ownRating ? answerChips(mine.answers.map((a) => ({ aspect: a.aspect, verdict: a.verdict as Verdict })), resolveLens(movie.genres, ownRating.lens)) : [];
+  const myExpectation = EXPECTATION_OPTIONS.find((o) => o.value === ownRating?.expectation);
 
   return (
     <div className="filmPage">
@@ -172,7 +179,7 @@ export default async function MovieDetail({
             <div className="filmButtons">
               <Link className="button filmRate" href={rateHref}>
                 <SiteIcon name="star" size={18} />
-                {user ? "Rate it" : "Sign in to rate"}
+                {!user ? "Sign in to rate" : ownRating ? `You rated it ${ownRating.score} · Change` : "Rate it"}
               </Link>
               {user ? (
                 <form action={setWatchlist.bind(null, movie.id, saved ? "REMOVE" : "ADD", "MOVIE")}>
@@ -279,27 +286,41 @@ export default async function MovieDetail({
             members={members}
             critics={critics}
             viewerId={user?.id ?? null}
-            rateHref={rateHref}
+            reviewHref={reviewHref}
           />
 
           {user && (
-            <section className="filmSection filmYours" id="rate" aria-labelledby="rate-heading">
-              <h2 id="rate-heading">Your rating and review</h2>
-              <form className="form" action={rateMovie.bind(null, movie.id)}>
-                <label htmlFor="score">Score from 1 to 10</label>
-                <select name="score" id="score" defaultValue={ownRating?.score ?? ""} required>
-                  <option value="" disabled>
-                    Choose a rating
-                  </option>
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <option key={i + 1} value={i + 1}>
-                      {i + 1}/10
-                    </option>
-                  ))}
-                </select>
-                <button>Save rating</button>
-              </form>
-              <h3>Your review</h3>
+            <section className="filmSection filmYours" id="yours" aria-labelledby="yours-heading">
+              <h2 id="yours-heading">Your rating and review</h2>
+              {ownRating ? (
+                <div className="filmYourRating">
+                  <p>
+                    You rated it <strong>{scoreLabel(ownRating.score)}</strong>.{" "}
+                    <Link href={rateHref}>Change your rating</Link>
+                  </p>
+                  {myChips.length > 0 || myExpectation ? (
+                    <>
+                      <ul className="rateChips" aria-label="Your answers">
+                        {myChips.map((c) => <li key={c.key} className={`toneChip toneChip-${c.tone}`}>{c.text}</li>)}
+                        {myExpectation && <li className={`toneChip toneChip-${myExpectation.tone}`}>{myExpectation.label}</li>}
+                      </ul>
+                      <Link className="arrowLink" href={`/movies/${movie.slug}/rate?step=q&n=1`}>
+                        Edit your answers <SiteIcon name="arrow" size={18} />
+                      </Link>
+                    </>
+                  ) : (
+                    <Link className="arrowLink" href={`/movies/${movie.slug}/rate?step=saved`}>
+                      Answer a few quick questions <SiteIcon name="arrow" size={18} />
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <div className="filmYourRating">
+                  <p>You haven&apos;t rated it yet. One tap is enough.</p>
+                  <Link className="button" href={rateHref}>Rate it</Link>
+                </div>
+              )}
+              <h3 id="review">Your review</h3>
               {ownReview?.status === "HIDDEN" && (
                 <p className="notice" role="status">
                   Your review is hidden by moderation. Editing cannot restore it. Its rating remains excluded from public

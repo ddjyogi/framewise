@@ -6,6 +6,15 @@ import { createFilm } from "./support/films";
 const originalReview = "An exceptionally thoughtful film about language, grief, and difficult choices.";
 const editedReview = "On a second viewing I found the performances even more affecting and nuanced.";
 
+// Step 2.3: rating happens in the one-tap flow; "Not now" goes back to the film with the saved notice.
+async function rateInFlow(page: Page, score: number) {
+  await page.locator(".filmHero").getByRole("link", { name: /^(Rate it|You rated it)/ }).click();
+  await page.getByRole("radio", { name: new RegExp(`^${score} `) }).check();
+  await page.getByRole("button", { name: "Save my rating" }).click();
+  await expect(page.getByRole("heading", { name: `Your ${score} is in.` })).toBeVisible();
+  await page.getByRole("link", { name: "Not now" }).click();
+}
+
 // The film page shows the members' and the critic's scores separately (Step 2.3 side column).
 // Target the labelled score, not every ".score" element, which would violate Playwright strict mode.
 function displayedScore(page: Page, audience: "community" | "editorial") {
@@ -36,7 +45,7 @@ async function signup(page: import("@playwright/test").Page, account: ReturnType
   await page.getByRole("textbox", { name: "Handle" }).fill(account.handle);
   await page.getByLabel(/Password/).fill(account.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+  await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
 }
 
 async function login(page: import("@playwright/test").Page, account: ReturnType<typeof newAccount>) {
@@ -44,7 +53,7 @@ async function login(page: import("@playwright/test").Page, account: ReturnType<
   await page.getByRole("textbox", { name: "Email" }).fill(account.email);
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+  await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-in can be slow while the test server compiles
 }
 
 test("member reviews, rates, watchlists and returns with saved data", async ({ page }) => {
@@ -57,8 +66,7 @@ test("member reviews, rates, watchlists and returns with saved data", async ({ p
   await expect(page.getByRole("link", { name: new RegExp(movieTitle) })).toHaveCount(1);
   await page.goto(moviePath);
 
-  await page.getByLabel("Score from 1 to 10").selectOption("8");
-  await page.getByRole("button", { name: "Save rating" }).click();
+  await rateInFlow(page, 8);
   await expect(page.getByRole("status")).toContainText("rating has been saved");
   await expect(displayedScore(page, "community")).toHaveText("8.0/10");
   await expect(displayedScore(page, "editorial")).toHaveText("Not yet rated");
@@ -93,7 +101,7 @@ test("member reviews, rates, watchlists and returns with saved data", async ({ p
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
   await login(page, account);
   await page.goto(moviePath);
-  await expect(page.getByLabel("Score from 1 to 10")).toHaveValue("8");
+  await expect(page.locator("#yours")).toContainText("You rated it 8 · Very good");
   await expect(page.getByLabel(/Review \(20/)).toHaveValue(editedReview);
   await expect(page.getByRole("button", { name: "Remove from watchlist" })).toBeVisible();
   await page.goto("/me");
@@ -115,8 +123,7 @@ test("moderation hides a review and its rating; editing cannot restore it", asyn
     const {path: moviePath} = await createTestMovie(prisma);
     await signup(authorPage, author);
     await authorPage.goto(moviePath);
-    await authorPage.getByLabel("Score from 1 to 10").selectOption("9");
-    await authorPage.getByRole("button", { name: "Save rating" }).click();
+    await rateInFlow(authorPage, 9);
     await expect(authorPage.getByRole("status")).toContainText("Your rating has been saved.");
     await authorPage.getByLabel(/Review \(20/).fill(originalReview);
     await authorPage.getByRole("button", { name: "Publish review" }).click();

@@ -113,6 +113,12 @@ export async function SiteHeader({ user, theme }: { user: HeaderUser; theme: The
         <Link href={search} className="siteIconLink siteSearchIcon" aria-label={searchLabel}>
           <SiteIcon name="search" size={22} />
         </Link>
+        {user && (
+          <Link href="/rate" className="button siteRate">
+            <SiteIcon name="star" size={16} />
+            Rate a film
+          </Link>
+        )}
         <ThemeToggle theme={theme} />
 
         {!user && (

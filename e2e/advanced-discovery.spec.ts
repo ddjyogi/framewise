@@ -68,7 +68,7 @@ test("administrator can feature and unfeature a film without changing its identi
     await page.getByRole("textbox", { name: "Handle" }).fill(handle);
     await page.getByLabel(/Password/).fill(`Framewise-Test-${id}!`);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page).toHaveURL(/\/movies(?:\?|$)/);
+    await expect(page).toHaveURL(/\/movies(?:\?|$)/, { timeout: 20_000 }); // sign-up can be slow while the test server compiles
     const user = await prisma.user.findUniqueOrThrow({ where: { handle } });
     await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
     await page.goto(`/admin/curation?q=${encodeURIComponent(title)}`);
