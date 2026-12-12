@@ -48,14 +48,14 @@ describe("workspace menu follows existing permissions", () => {
   });
   it("gives admins everything and the admin home", () => {
     expect(labels("ADMIN")).toEqual([
-      "Studio", "Writer profile", "Film review reports", "Book review reports", "Import films", "Manage books", "Editor's picks",
+      "Studio", "Writer profile", "Film review reports", "Book review reports", "Import films", "Manage books", "Editor's picks", "Invites",
     ]);
     expect(hasAdminHome("ADMIN")).toBe(true);
     expect(hasAdminHome("MODERATOR")).toBe(false);
   });
   it("leaves out every book tool while books are switched off", () => {
     expect(labels("MODERATOR", false)).toEqual(["Film review reports"]);
-    expect(labels("ADMIN", false)).toEqual(["Studio", "Writer profile", "Film review reports", "Import films", "Editor's picks"]);
+    expect(labels("ADMIN", false)).toEqual(["Studio", "Writer profile", "Film review reports", "Import films", "Editor's picks", "Invites"]);
     expect(hasWorkspace("MODERATOR")).toBe(true);
   });
 });

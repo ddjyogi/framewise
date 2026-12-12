@@ -6,6 +6,7 @@ import { filmWhere } from "@/lib/film";
 import { currentUser } from "@/lib/auth";
 import { hasAdminHome } from "@/lib/site-nav";
 import { booksEnabled } from "@/lib/features";
+import { SIGNUP_MODE_KEY, signupModeFrom } from "@/lib/invites";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin home | FRAMEWISE" };
@@ -15,7 +16,8 @@ export default async function AdminHome() {
   const user = await currentUser();
   if (!user || !hasAdminHome(user.role)) notFound();
   const booksOn = booksEnabled();
-  const [filmReports, bookReports, inReview, approved, films, books, picks] = await Promise.all([
+  const now = new Date();
+  const [filmReports, bookReports, inReview, approved, films, books, picks, activeInvites, modeSetting] = await Promise.all([
     db.reviewReport.count({ where: { status: "OPEN" } }),
     booksOn ? db.bookReviewReport.count({ where: { status: "OPEN" } }) : 0,
     db.editorialArticle.count({ where: { status: "IN_REVIEW" } }),
@@ -23,7 +25,10 @@ export default async function AdminHome() {
     db.work.count({ where: filmWhere() }),
     booksOn ? db.book.count() : 0,
     db.work.count({ where: filmWhere({ editorPick: true }) }),
+    db.invite.count({ where: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], usedCount: { lt: db.invite.fields.maxUses } } }),
+    db.siteSetting.findUnique({ where: { key: SIGNUP_MODE_KEY }, select: { value: true } }),
   ]);
+  const inviteOnly = signupModeFrom(modeSetting?.value) === "invite";
   const queues = [
     { href: "/admin/moderation", label: "Film review reports", value: filmReports },
     ...(booksOn ? [{ href: "/admin/books#book-reports", label: "Book review reports", value: bookReports }] : []),
@@ -57,6 +62,14 @@ export default async function AdminHome() {
             <span className="adminCardAction">{c.action} →</span>
           </Link>
         ))}
+      </div>
+      <h2>Members</h2>
+      <div className="adminCards">
+        <Link href="/admin/invites" className="panel adminCard">
+          <strong className="adminCardValue">{activeInvites}</strong>
+          <span>Active invites · {inviteOnly ? "joining needs an invite" : "anyone can join"}</span>
+          <span className="adminCardAction">Manage invites →</span>
+        </Link>
       </div>
     </div>
   );

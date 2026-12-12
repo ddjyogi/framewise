@@ -12,21 +12,31 @@ import { parseEditorialProfile } from "@/lib/editorial-profile";
 import { memberNote } from "@/lib/member-filters";
 import { filmWhere } from "@/lib/film";
 import { canInteractWithReview, parseReviewReport, reviewFeedbackDestination } from "@/lib/review-feedback";
+import { normalizeInviteCode } from "@/lib/invites";
+import { InviteRejected, signupMode, takeInviteUse } from "@/lib/invite-data";
 
 export async function signup(form: FormData) {
-  if (!(await consumeRateLimit("signup-global", "global"))) redirect("/signup?error=throttled");
+  // During the closed test an invite code is required; it stays filled in when another field needs fixing.
+  const invite = (await signupMode()) === "invite" ? normalizeInviteCode(form.get("invite")) ?? "" : null;
+  const back: (error: string) => never = (error) => redirect(`/signup?error=${error}${invite ? `&invite=${encodeURIComponent(invite)}` : ""}`);
+  if (!(await consumeRateLimit("signup-global", "global"))) back("throttled");
   const signupIp = await trustedClientIp();
-  if (signupIp && !(await consumeRateLimit("signup-client", signupIp))) redirect("/signup?error=throttled");
+  if (signupIp && !(await consumeRateLimit("signup-client", signupIp))) back("throttled");
+  if (invite === "") redirect("/signup?error=invite");
   const parsed = signupSchema.safeParse({ email: form.get("email"), handle: form.get("handle"), password: form.get("password") });
-  if (!parsed.success) redirect("/signup?error=invalid");
-  if (!(await consumeRateLimit("signup-account", parsed.data.email))) redirect("/signup?error=throttled");
+  if (!parsed.success) back("invalid");
+  if (!(await consumeRateLimit("signup-account", parsed.data.email))) back("throttled");
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
   let userId: string;
   try {
-    const user = await db.user.create({ data: { email: parsed.data.email, handle: parsed.data.handle, passwordHash } });
+    const user = await db.$transaction(async (tx) => {
+      const inviteId = invite ? await takeInviteUse(tx, invite) : null;
+      return tx.user.create({ data: { email: parsed.data.email, handle: parsed.data.handle, passwordHash, inviteId } });
+    });
     userId = user.id;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") redirect("/signup?error=exists");
+    if (error instanceof InviteRejected) redirect("/signup?error=invite");
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") back("exists");
     throw error;
   }
   await setSession(userId);

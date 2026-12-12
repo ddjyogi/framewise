@@ -33,7 +33,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <main id="main-content" tabIndex={-1}>{children}</main>
         <footer>
           FRAMEWISE · Independent film and book perspectives
-          <div className="tmdbNotice">This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a> · <Link href="/about">About &amp; credits</Link></div>
+          <div className="tmdbNotice">This product uses the TMDB API but is not endorsed or certified by TMDB. <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">TMDB</a> · <Link href="/about">About &amp; credits</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Test terms</Link></div>
         </footer>
       </body>
     </html>

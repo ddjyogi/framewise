@@ -968,6 +968,28 @@ nav.siteTabs { background: var(--panel); border-top-color: var(--line); }
   .rateListAction { font-size: 14px; }
 }
 
+/* Admin: closed-test invites. */
+.inviteModeForm { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.inviteModeForm fieldset { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
+.inviteModeChoice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.inviteModeChoice input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.inviteForm { max-width: 520px; }
+.inviteList { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
+.inviteRow { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.inviteRow p { margin: 0; }
+.inviteRow form { margin: 0; }
+.inviteHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.inviteState { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface-muted); color: var(--ink); }
+.inviteState-active { background: var(--loved-soft); color: var(--loved); }
+.inviteState-used-up, .inviteState-expired { background: var(--divided-soft); color: var(--ink); }
+.inviteState-revoked { background: var(--nope-soft); color: var(--ink); }
+.inviteRow code { font-size: 14px; letter-spacing: .04em; }
+.copyField { display: flex; flex-wrap: wrap; gap: 8px; max-width: 640px; }
+.copyField input { flex: 1 1 260px; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+.signupTerms { margin: 0; font-size: 14px; }
+.signupTerms a, .inviteJoined a { color: var(--ink); text-decoration: underline; }
+.signupTerms a:hover, .inviteJoined a:hover { color: var(--accent); }
+
 /* Studio: the critic's answers for the film page. */
 .criticAnswers .lensLinks { margin: 4px 0 12px; }
 .criticAnswersForm { gap: 14px; }
@@ -1112,3 +1134,13 @@ footer { background: var(--panel); border-color: var(--line); color: var(--muted
 @media (prefers-reduced-motion: reduce) {
   .button, button, .movieCard { transition: none; }
 }
+
+/* Privacy notice and test terms: readable line length, plain lists. */
+.legalPage { max-width: 760px; }
+.legalPage h2 { margin-top: 36px; }
+.legalPage ul { padding-left: 22px; }
+.legalPage li { margin: 8px 0; }
+.legalPage a { color: var(--ink); text-decoration: underline; }
+.legalPage a:hover { color: var(--accent); }
+.legalIntro { font-size: 18px; }
+.legalDraft { padding: 10px 14px; border-left: 3px solid var(--divided); border-radius: 8px; background: var(--divided-soft); color: var(--ink); }

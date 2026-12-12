@@ -137,6 +137,7 @@ export function workspaceSections(role: string, queues: WorkspaceQueues = EMPTY_
     if (books) catalogue.push({ href: "/admin/books", label: "Manage books", icon: "book" });
     if (role === "ADMIN") catalogue.push({ href: "/admin/curation", label: "Editor's picks", icon: "award" });
     if (catalogue.length) sections.push({ label: "Catalogue", items: catalogue });
+    if (role === "ADMIN") sections.push({ label: "Members", items: [{ href: "/admin/invites", label: "Invites", icon: "user", hint: "Closed test" }] });
   }
   return sections;
 }

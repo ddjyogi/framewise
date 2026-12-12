@@ -145,8 +145,9 @@ test.describe("Step 2.3 themes", () => {
       await useTheme(context, theme);
       await audit(page, testInfo, `axe-${theme}-desktop`, [
         "/", "/movies", filmPath, "/genres", "/discover", "/reviews", "/authors", "/compare", "/about", "/login", "/signup",
+        "/privacy", "/terms",
       ], 1280);
-      await audit(page, testInfo, `axe-${theme}-phone`, ["/", "/movies", filmPath, "/reviews"], 360);
+      await audit(page, testInfo, `axe-${theme}-phone`, ["/", "/movies", filmPath, "/reviews", "/privacy"], 360);
     });
 
     test(`signed-in pages and the open account menu pass WCAG A/AA checks in ${theme}`, async ({ page, context }, testInfo) => {

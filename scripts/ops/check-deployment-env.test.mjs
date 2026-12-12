@@ -15,6 +15,7 @@ const prod = () => ({
   DATABASE_URL: "postgresql://framewise:encoded%40password@prod-db.internal:5432/framewise?schema=public&sslmode=verify-full",
   SESSION_SECRET: secret,
   FRAMEWISE_PUBLIC_SITE_URL: "https://framewise.films",
+  FRAMEWISE_CONTACT_EMAIL: "privacy@framewise.films",
 });
 
 test("parses standard environment lines without exposing values", () => {
@@ -36,6 +37,13 @@ test("rejects secret placeholders and matching staging credentials", () => {
 });
 test("accepts external production database with required TLS", () => {
   assert.deepEqual(validateDeploymentEnv(prod(), "production"), []);
+});
+test("requires a real contact address in production for privacy requests", () => {
+  for (const contact of [undefined, "", "not-an-email", "privacy@example.com"]) {
+    const env = prod(); env.FRAMEWISE_CONTACT_EMAIL = contact;
+    assert.match(validateDeploymentEnv(env, "production").join(" "), /FRAMEWISE_CONTACT_EMAIL/);
+  }
+  assert.deepEqual(validateDeploymentEnv(stage(), "staging"), []);
 });
 test("rejects a development database as production", () => {
   const env = prod(); env.DATABASE_URL = "postgresql://framewise:password@127.0.0.1:55432/framewise?sslmode=require";

@@ -48,6 +48,11 @@ export function validateDeploymentEnv(env, mode) {
     if (!["require", "verify-ca", "verify-full"].includes(db.searchParams.get("sslmode"))) errors.push("Production DATABASE_URL must request PostgreSQL TLS with sslmode=require or stronger");
   }
   if (![undefined, "true", "false"].includes(env.FRAMEWISE_TRUST_PROXY)) errors.push("FRAMEWISE_TRUST_PROXY must be true or false");
+  // The privacy notice and test terms tell people where to send requests.
+  const contact = env.FRAMEWISE_CONTACT_EMAIL ?? "";
+  if (mode === "production" && (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,63}$/i.test(contact) || /example|placeholder|replace/i.test(contact))) {
+    errors.push("FRAMEWISE_CONTACT_EMAIL must be the real address for privacy and account requests");
+  }
   return errors;
 }
 

@@ -108,6 +108,9 @@ model User {
   avatarUrl                 String?
   theme                     ThemePreference?
   createdAt                 DateTime                   @default(now())
+  inviteId                  String?
+  invite                    Invite?                    @relation("JoinedWithInvite", fields: [inviteId], references: [id], onDelete: SetNull)
+  createdInvites            Invite[]                   @relation("InviteCreatedBy")
   ratings                   Rating[]
   aspectAnswers             AspectAnswer[]
   reviews                   Review[]
@@ -388,6 +391,32 @@ model EditorialMedia {
 
 // M3.3: A server-side session record permits revocation of an individual JWT.
 // Existing unsigned/revocation-free cookies must be reissued after migration.
+// Closed test: invite codes an administrator hands out. A code can be used a set number of times,
+// may expire, and can be revoked; uses are counted atomically at sign-up.
+model Invite {
+  id          String    @id @default(cuid())
+  code        String    @unique @db.VarChar(20)
+  label       String    @db.VarChar(80)
+  maxUses     Int
+  usedCount   Int       @default(0)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  createdBy   User?     @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  members     User[]    @relation("JoinedWithInvite")
+
+  @@index([createdAt])
+}
+
+// Site-wide settings an administrator changes in the app (key/value).
+model SiteSetting {
+  key         String   @id @db.VarChar(60)
+  value       String   @db.VarChar(200)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
 model UserSession {
   id        String    @id @default(cuid())
   userId    String
